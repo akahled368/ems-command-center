@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+mailbox.md
+tasks.json
+draft.md
+command_center*.html
+backups/
