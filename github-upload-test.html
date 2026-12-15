@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Upload Test</title>
+</head>
+<body>
+  <h1>GitHub Upload Test</h1>
+  <p>Repository: ems-command-center</p>
+  <p>Status: <span id="status">Successfully pushed</span></p>
+  <p>Test run: 2026-12-15 11:07:38 (Africa/Cairo, UTC+02:00)</p>
+  <button id="btn" type="button">Run check</button>
+  <script>
+    document.getElementById('btn').addEventListener('click', function () {
+      document.getElementById('status').textContent = 'Push Test Passed';
+    });
+  </script>
+</body>
+</html>
