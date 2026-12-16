@@ -32,14 +32,39 @@
     }
     function run() {
       var v = function (k) { var x = S.normDigits(c[k] === undefined ? '' : c[k]); return x === '' ? NaN : Number(x); };
-      var r = C.requiredAverage(v('cur'), v('cred'), v('add'), v('target'), v('scale'));
-      if (r.error || !(v('scale') > 0) || v('target') > v('scale')) { out.className = 'notice bad'; out.textContent = t('calc.bad'); return; }
+      var replacements = [], raw = String(c.replacements || '').trim();
+      if (raw) {
+        var seen = {};
+        var lines = raw.split(/\\r?\\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var parts = lines[i].split(',').map(function (x) { return S.normDigits(x.trim()); });
+          if (parts.length !== 4 || !parts[0] || parts.slice(1).some(function (x) { return x === '' || !isFinite(Number(x)); })) {
+            out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'Invalid repeat row. Use: course code, credits, old grade points, new grade points.' : 'سطر الإعادة غير صحيح. استخدم: كود المادة، الساعات، نقاط الدرجة القديمة، نقاط الدرجة الجديدة.'; return;
+          }
+          if (seen[parts[0]]) { out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'A course appears more than once in the repeat list.' : 'المادة مكررة في قائمة الإعادات.'; return; }
+          seen[parts[0]] = true;
+          replacements.push({ courseId: parts[0], credits: Number(parts[1]), oldGradePoints: Number(parts[2]), newGradePoints: Number(parts[3]) });
+        }
+      }
+      var r = replacements.length
+        ? C.requiredAverageWithReplacement(v('cur'), v('cred'), replacements, v('add'), v('target'), v('scale'))
+        : C.requiredAverage(v('cur'), v('cred'), v('add'), v('target'), v('scale'));
+      if (r.error || !(v('scale') > 0) || v('target') > v('scale')) {
+        out.className = 'notice bad';
+        out.textContent = r.error === 'replacement-credits-exceed-current'
+          ? (K.lang === 'en' ? 'Repeated-course credits cannot exceed current completed credits.' : 'ساعات المواد المعادة لا يمكن أن تتجاوز الساعات الحالية المحتسبة.')
+          : t('calc.bad'); return;
+      }
       out.className = 'notice';
-      out.textContent = r.alreadyMet ? t('calc.met') : r.reachable ? t('calc.need', { n: K.num(r.needed, 3), s: K.num(v('scale')) })
-        : t('calc.unreachable', { n: K.num(r.needed, 3), b: K.num(r.bestPossible, 3), s: K.num(v('scale')) });
+      var prefix = replacements.length ? (K.lang === 'en' ? 'After replacement: GPA ' : 'بعد استبدال الدرجات: المعدل ') + K.num(r.adjustedGpa, 3) + '. ' : '';
+      out.textContent = prefix + (r.alreadyMet ? t('calc.met') : r.reachable ? t('calc.need', { n: K.num(r.needed, 3), s: K.num(v('scale')) })
+        : t('calc.unreachable', { n: K.num(r.needed, 3), b: K.num(r.bestPossible, 3), s: K.num(v('scale')) }));
     }
     return h('div', { class: 'panel' }, h('h3', null, t('calc.title')), h('p', { class: 'muted small' }, t('calc.scale.note')),
       h('div', { class: 'grid' }, field('cur', t('calc.cur')), field('cred', t('calc.cred')), field('add', t('calc.add')), field('target', t('calc.target')), field('scale', t('calc.scale'))),
+      h('div', { class: 'field' }, h('label', { for: 'c-replacements' }, K.lang === 'en' ? 'Repeated courses (one per line)' : 'المواد المعادة (مادة في كل سطر)'),
+        h('textarea', { id: 'c-replacements', rows: 3, dir: 'auto', placeholder: K.lang === 'en' ? 'ECO301, 3, 0, 3.0' : 'ECO301, 3, 0, 3.0', oninput: function (e) { c.replacements = e.target.value; } }, c.replacements || ''),
+        h('small', { class: 'muted' }, K.lang === 'en' ? 'Format: course code, credits, old grade points, expected new grade points. Repeated credits replace the old grade; they are not added again.' : 'الصيغة: كود المادة، الساعات، نقاط الدرجة القديمة، نقاط الدرجة الجديدة. ساعات الإعادة تستبدل الدرجة القديمة ولا تُضاف مرة ثانية.' )),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: run }, t('calc.run'))), out);
   }
 
