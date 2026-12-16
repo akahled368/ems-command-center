@@ -92,6 +92,38 @@
       return (b.reasons.length - a.reasons.length) || ((a.s.daysToNext === null ? 9999 : a.s.daysToNext) - (b.s.daysToNext === null ? 9999 : b.s.daysToNext));
     });
   }
+  /* Evidence-based operating metrics. Completion counts come from audit status transitions,
+     not from the current status alone, so historical Done records are not misreported as recent. */
+  function taskPerformance(tasks, audit, today) {
+    function recent(entry) {
+      var date = String(entry && entry.at || '').slice(0, 10);
+      if (!M.isDate(date)) return false;
+      var age = M.daysBetween(date, today);
+      return age >= 0 && age < 7;
+    }
+    function changedTo(status) {
+      return function (entry) {
+        return entry && entry.coll === 'tasks' && entry.action === 'update' && recent(entry) &&
+          Array.isArray(entry.fields) && entry.fields.some(function (field) { return field && field.field === 'status' && field.after === status; });
+      };
+    }
+    var events = Array.isArray(audit) ? audit : [];
+    var open = tasks.filter(M.isOpen);
+    return {
+      created7d: events.filter(function (entry) { return entry && entry.coll === 'tasks' && entry.action === 'create' && recent(entry); }).length,
+      started7d: events.filter(changedTo('In progress')).length,
+      completed7d: events.filter(changedTo('Done')).length,
+      reopened7d: events.filter(function (entry) {
+        return changedTo('In progress')(entry) && entry.fields.some(function (field) { return field.field === 'status' && field.before === 'Done'; });
+      }).length,
+      open: open.length,
+      active: open.filter(function (task) { return task.status === 'In progress'; }).length,
+      blocked: open.filter(function (task) { return !!task.blocker; }).length,
+      overdue: open.filter(function (task) { return !!task.due && task.due < today; }).length,
+      doneTotal: tasks.filter(function (task) { return task.status === 'Done'; }).length
+    };
+  }
+
   /* Questions most worth reviewing: never tried first, then lowest success rate. */
   function quizQueue(questions, courseId, n) {
     return questions.filter(function (q) { return !courseId || q.courseId === courseId; }).map(function (q) {
@@ -187,7 +219,7 @@
   }
 
   E.calc = { round: round, calcSet: calcSet, gpa: gpa, requiredAverage: requiredAverage, requiredAverageWithReplacement: requiredAverageWithReplacement, pct: pct, courseSummaries: courseSummaries,
-    studyPriorities: studyPriorities, quizQueue: quizQueue, dealFigures: dealFigures, dealTotals: dealTotals, inventoryValue: inventoryValue,
+    studyPriorities: studyPriorities, taskPerformance: taskPerformance, quizQueue: quizQueue, dealFigures: dealFigures, dealTotals: dealTotals, inventoryValue: inventoryValue,
     finSummary: finSummary, cashFlow: cashFlow, budgetStatus: budgetStatus, projectFinance: projectFinance, habitStats: habitStats,
     duplicateTasks: duplicateTasks, tokens: tokens };
 })(typeof window !== 'undefined' ? window : globalThis);
