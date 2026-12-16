@@ -69,6 +69,7 @@ test('Knowledge UI, search and specialist views use the application service and 
   const root = path.join(__dirname, '..');
   const records = fs.readFileSync(path.join(root, 'web/js/ui/records.js'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
+  const search = fs.readFileSync(path.join(root, 'web/js/application/search.js'), 'utf8');
   const modules = fs.readFileSync(path.join(root, 'web/js/ui/modules.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
