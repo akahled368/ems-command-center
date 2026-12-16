@@ -116,10 +116,27 @@
       } catch (e) { status = 'corrupt'; }
     }
     /* Unreadable saved data is never overwritten; writes are refused until the owner resets. */
+    /* A change counts as done only if the browser really stored it. If the write fails (storage full,
+       blocked, private mode) nothing changes: memory, saved data and listeners stay as they were. */
+    function failCode() { return status === 'corrupt' ? 'storage-corrupt' : 'storage-write'; }
     function commit(next, keepPrevious) {
       if (status === 'corrupt') return false;
-      if (keepPrevious) { try { storage.setItem(PREV, storage.getItem(KEY) || JSON.stringify(empty())); } catch (e) { /* undo unavailable */ } }
-      try { storage.setItem(KEY, JSON.stringify(next)); status = 'ok'; } catch (e) { status = 'unavailable'; }
+      var text;
+      try { text = JSON.stringify(next); } catch (e) { return false; }
+      var oldPrev = null, prevWritten = false;
+      if (keepPrevious) {
+        try {
+          oldPrev = storage.getItem(PREV);
+          storage.setItem(PREV, storage.getItem(KEY) || JSON.stringify(empty()));
+          prevWritten = true;
+        } catch (e) { return false; } /* no safe undo copy -> do not replace anything */
+      }
+      try { storage.setItem(KEY, text); } catch (e) {
+        if (prevWritten) { try { if (oldPrev === null) storage.removeItem(PREV); else storage.setItem(PREV, oldPrev); } catch (e2) { /* best effort */ } }
+        status = 'unavailable'; /* shows the warning banner; saved data is untouched and still readable */
+        return false;
+      }
+      status = 'ok';
       state = next;
       listeners.forEach(function (f) { f(); });
       return true;
@@ -159,7 +176,7 @@
         if (prev && !changes.length) return { task: prev };
         if (prev) next.tasks[i] = task; else next.tasks.push(task);
         log(next, prev ? 'update' : 'create', 'tasks', task, changes);
-        if (!commit(next)) return { errors: ['storage-corrupt'] };
+        if (!commit(next)) return { errors: [failCode()] };
         return { task: task };
       },
 
@@ -175,7 +192,7 @@
         if (prev && !changes.length) return { record: prev };
         if (prev) next[coll][i] = rec; else next[coll].push(rec);
         log(next, prev ? 'update' : 'create', coll, rec, changes);
-        if (!commit(next)) return { errors: ['storage-corrupt'] };
+        if (!commit(next)) return { errors: [failCode()] };
         return { record: rec };
       },
 
@@ -201,7 +218,7 @@
         cascades.forEach(function (c) { next[c[0]] = next[c[0]].filter(function (r) { return r.id !== c[1].id; }); });
         next[coll] = next[coll].filter(function (r) { return r.id !== id; });
         log(next, 'delete', coll, rec, []);
-        return commit(next) ? {} : { error: 'storage-corrupt' };
+        return commit(next) ? {} : { error: failCode() };
       },
 
       setFocus: function (id, focus) {
@@ -210,7 +227,7 @@
         var next = clone(state);
         next.tasks = res.tasks;
         res.changed.forEach(function (c) { log(next, 'focus', 'tasks', c.after, diff('tasks', c.before, c.after)); });
-        return commit(next) ? {} : { error: 'storage-corrupt' };
+        return commit(next) ? {} : { error: failCode() };
       },
 
       toggleHabit: function (habitId, date) {
@@ -249,7 +266,7 @@
           });
         }
         if (integrity(next).length) return { error: 'integrity' };
-        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+        return commit(next, true) ? {} : { error: failCode() };
       },
 
       /* Replaces everything with a full backup. The previous data is kept for one undo. */
@@ -260,14 +277,22 @@
         next.audit = clone(incoming.audit || []);
         if (integrity(next).length) return { error: 'integrity' };
         next.audit.push({ at: clock(), action: 'restore', coll: '', id: '', title: '', fields: [] });
-        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+        return commit(next, true) ? {} : { error: failCode() };
       },
       hasUndo: function () { try { return !!storage.getItem(PREV); } catch (e) { return false; } },
       undoImport: function () {
         var prev; try { prev = storage.getItem(PREV); } catch (e) { return { error: 'none' }; }
         if (!prev) return { error: 'none' };
-        try { storage.setItem(KEY, prev); storage.removeItem(PREV); } catch (e) { return { error: 'storage-corrupt' }; }
-        status = 'ok'; load(); listeners.forEach(function (f) { f(); });
+        try { var d = JSON.parse(prev); if (!Array.isArray(d.tasks)) throw new Error('shape'); } catch (e) { return { error: 'storage-corrupt' }; }
+        var cur = null; try { cur = storage.getItem(KEY); } catch (e) { /* handled below */ }
+        try { storage.setItem(KEY, prev); } catch (e) { return { error: 'storage-write' }; } /* nothing changed */
+        try { storage.removeItem(PREV); } catch (e) { /* undo copy may stay; data is already restored */ }
+        status = 'ok'; load();
+        if (status === 'corrupt') { /* restored text unreadable: put the old data back */
+          try { if (cur === null) storage.removeItem(KEY); else storage.setItem(KEY, cur); } catch (e) { /* best effort */ }
+          load(); return { error: 'storage-corrupt' };
+        }
+        listeners.forEach(function (f) { f(); });
         return {};
       },
 

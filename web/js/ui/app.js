@@ -85,7 +85,8 @@
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
           h('button', { class: 'btn', onclick: function () {
-            store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            var r = store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            if (r.error) { st.flash = t('err.' + r.error); K.render(); }
           } }, t('start.demo')))));
     } else {
       out.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
@@ -335,7 +336,7 @@
     if (K.storage.volatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
     if (store.status === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
-    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { store.removeMock(); } }, t('demo.remove'))));
+    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { if (!store.removeMock()) { st.flash = t('err.storage-write'); K.render(); } } }, t('demo.remove'))));
     if (st.flash) { banners.push(h('p', { class: 'notice flash', role: 'status' }, st.flash)); st.flash = ''; }
 
     doc.getElementById('app').replaceChildren(

@@ -126,8 +126,10 @@ test('unreadable saved data is preserved, not overwritten', () => {
 
 test('a failing storage is reported', () => {
   const s = fresh({ getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} });
-  s.saveTask(base);
+  const r = s.saveTask(base);
+  assert.deepStrictEqual(r.errors, ['storage-write']);
   assert.strictEqual(s.status, 'unavailable');
+  assert.strictEqual(s.state.tasks.length, 0);
 });
 
 test('search handles Arabic spelling variants', () => {
