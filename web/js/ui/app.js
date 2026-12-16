@@ -261,6 +261,7 @@
             if (!root.confirm(t('undo.confirm'))) return;
             var r = K.recovery.undoImport(); st.flash = r.error ? t('err.' + r.error) : t('undo.done'); K.render();
           } }, t('undo')) : null]))),
+      h('p', null, h('a', { class: 'btn', href: '#/review' }, t('more.review'))),
       section2(corrupt),
       K.section(t('more.about'), h('p', null, t('more.about.body')))
     ];
@@ -318,6 +319,7 @@
       if (rec && p[3] === 'edit') view = [h('h1', null, t('edit')), K.recForm(cc, rec)];
       else if (rec) view = K.recView(cc, p[2]);
     } else if (page === 'quiz') { active = 'systems'; view = K.quizView(p[1] || 'all'); }
+    else if (page === 'review') { active = 'more'; view = K.packageReviewView(); }
     else if (page === 'archive') { active = 'archive'; view = K.archiveReviewView(p.slice(1)); }
     else if (page === 'search') { view = searchView(); active = 'search'; }
     else if (page === 'more') { view = moreView(); active = 'more'; }

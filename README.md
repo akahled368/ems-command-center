@@ -21,6 +21,9 @@ backend, no secrets. Data lives only in the browser on the device and moves in a
 ## What does not work yet
 Health tracking, the Game Series and Game Theory Lab, Notion sync, push notifications, background jobs, multi-device sync, file storage (only references to files). See `docs/ARCHITECTURE.md`.
 
+## Package review (check only)
+More -> "Review a data package": choose `manifest.json`, `sources.json` and the records file of an `ems-history-package` v1. The check runs on the device and saves nothing. See `docs/HISTORICAL_DATA_VALIDATION_RULES.md`.
+
 ## Known limits (verified against the code)
 - Full backups include private HUM records (habits, goals, skills). HUM is excluded only from Home, global search and the Guard task export, so keep backup files private. This is not encryption or access control.
 - ACA assessment averages are plain averages; assessment weights are not applied.
