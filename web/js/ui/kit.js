@@ -9,11 +9,12 @@
   var decisions = E.application.createDecisions(application.repository);
   var knowledge = E.application.createKnowledge(application.repository);
   var mailbox = E.application.createMailbox(application.repository);
+  var recovery = E.application.createRecovery(application.repository, E.store);
   var search = E.application.createSearch({ schema: E.schema, tasks: tasks, knowledge: knowledge, getState: function () { return application.repository.state; }, systems: E.systems.list, getLang: function () { return lang; }, titleOf: function (c, r) { return E.schema.titleOf(E.schema.collections[c], r, function (cc, id) { return application.repository.find(cc, id); }); }, href: function (c, id) { return '#/rec/' + c + '/' + encodeURIComponent(id); } });
   var lang = application.getPreference('ems-lang') === 'en' ? 'en' : 'ar';
 
   var K = E.ui = {
-    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects, decisions: decisions, knowledge: knowledge, mailbox: mailbox, search: search,
+    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects, decisions: decisions, knowledge: knowledge, mailbox: mailbox, search: search, recovery: recovery,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
