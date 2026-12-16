@@ -25,8 +25,9 @@
               .map(function (field) { return record[field.k]; }).join(' ') });
         });
       });
+      var activeLang = typeof deps.getLang === 'function' ? deps.getLang() : (deps.lang || 'ar');
       (deps.systems || []).forEach(function (system) {
-        docs.push({ kind: 'system', title: system.name[deps.lang || 'ar'], href: '#/system/' + system.id,
+        docs.push({ kind: 'system', title: system.name[activeLang], href: '#/system/' + system.id,
           text: [system.code, system.name.ar, system.name.en, system.purpose.ar, system.purpose.en].join(' ') });
       });
       return docs;
