@@ -39,6 +39,15 @@ test('Mailbox defaults to personal privacy and supports thread, channel, status 
   assert.equal(f.mailbox.list({ query: 'architecture' }).length, 1);
 });
 
+test('Mailbox groups linked messages into threads and keeps unthreaded messages separate', () => {
+  const f = fixture();
+  const unthreaded = f.mailbox.save({ title: 'Unthreaded handoff', channel: 'Manual' }).record;
+  const threads = f.mailbox.threads();
+  assert.deepEqual(threads.map(thread => thread.threadId), ['', 'thread-b', 'thread-a']);
+  assert.deepEqual(threads[0].messages.map(message => message.id), [unthreaded.id]);
+  assert.deepEqual(threads[2].messages.map(message => message.id), [f.second.id, f.first.id]);
+});
+
 test('Duplicate external IDs are conflicts, remain separate, and are never auto-merged or renumbered', () => {
   const f = fixture();
   const groups = f.mailbox.duplicateGroups();

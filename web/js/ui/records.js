@@ -83,7 +83,9 @@
   K.recForm = function (c, rec, preset) {
     var sp = spec(c), v = rec || {};
     var errors = K.errorBox();
-    var fields = sp.fields.filter(function (fl) { return !fl.hidden; }).map(function (fl) {
+    var fields = sp.fields.filter(function (fl) {
+      return !fl.hidden && !(c === 'mailbox' && fl.k === 'status');
+    }).map(function (fl) {
       var val = rec ? rec[fl.k] : (preset && preset[fl.k] !== undefined ? preset[fl.k] : (fl.def || ''));
       var id = 'f-' + fl.k, ctl;
       if (fl.t === 'l') ctl = h('textarea', { name: fl.k, id: id, rows: 3, dir: 'auto' }, val || '');
@@ -175,7 +177,16 @@
     var sp = spec(c);
     if (!sp || sp.hidden) return null;
     var records = listRecords(c).slice().reverse();
-    return [h('div', { class: 'block-head' }, h('h1', null, K.L(sp.name)), K.btnLink('#/add/' + c, t('add'), 'primary')), K.recList(c, records),
+    var body = c === 'mailbox' ? K.mailbox.threads().map(function (thread) {
+      var title = thread.threadId
+        ? (K.lang === 'en' ? 'Thread: ' : 'محادثة: ') + thread.threadId
+        : (K.lang === 'en' ? 'Unthreaded message' : 'رسالة بلا محادثة');
+      return h('section', { class: 'panel mailbox-thread' },
+        h('h2', { dir: 'auto' }, title),
+        h('ul', { class: 'list' }, thread.messages.map(function (message) { return K.recRow('mailbox', message); })));
+    }) : [K.recList(c, records)];
+    if (c === 'mailbox' && !body.length) body = [K.empty(t('empty.records'))];
+    return [h('div', { class: 'block-head' }, h('h1', null, K.L(sp.name)), K.btnLink('#/add/' + c, t('add'), 'primary')), body,
       h('p', null, K.a('#/system/' + sp.sys, 'backlink', t('back')))];
   };
 
