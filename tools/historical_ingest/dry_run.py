@@ -218,7 +218,7 @@ def _package_files(root: Path, declared: set[str], report: dict[str, Any]) -> No
 
 def _validate_source_manifest(
     root: Path, relative: Any, report: dict[str, Any], declared_paths: set[str]
-) -> tuple[list[dict[str, Any]], dict[str, int], set[str], set[str]]:
+) -> tuple[list[dict[str, Any]], dict[str, int], set[str], set[str], set[str]]:
     source_path = _safe_path(root, relative)
     if isinstance(relative, str):
         declared_paths.add(relative)
@@ -232,6 +232,7 @@ def _validate_source_manifest(
     source_rows: dict[str, int] = {}
     incomplete_ids: set[str] = set()
     ambiguous_ids: set[str] = set()
+    undated_ids: set[str] = set()  # identifiable source, date not available: warning only
     seen: dict[str, int] = {}
     for row_number, source in enumerate(data["sources"], start=1):
         if not isinstance(source, dict):
@@ -239,7 +240,7 @@ def _validate_source_manifest(
             continue
         source_id = source.get("source_id")
         required = ("source_id", "source_type", "original_identifier", "original_title", "source_date")
-        missing = [field for field in required if field not in source]
+        missing = [field for field in required if field not in source and field != "source_date"]
         if missing:
             _issue(report, "source-missing-fields", "error", source_row=row_number)
         if not isinstance(source_id, str) or not ID_PATTERN.fullmatch(source_id):
@@ -260,8 +261,9 @@ def _validate_source_manifest(
             _issue(report, "missing-source-identifier", "warning", source_row=row_number)
         if not isinstance(source.get("original_title"), str) or not source["original_title"].strip():
             _issue(report, "missing-source-title", "warning", source_row=row_number)
-        if source.get("source_date") is None:
+        if source.get("source_date") is None:  # null or absent: kept as-is, never invented
             _issue(report, "source-date-unknown", "warning", source_row=row_number)
+            undated_ids.add(source_id)
         elif not _valid_date(source.get("source_date")):
             _issue(report, "invalid-source-date", "warning", source_row=row_number)
         if missing or not isinstance(source.get("source_type"), str) or not source["source_type"].strip():
@@ -270,14 +272,12 @@ def _validate_source_manifest(
             incomplete_ids.add(source_id)
         if not isinstance(source.get("original_title"), str) or not source["original_title"].strip():
             incomplete_ids.add(source_id)
-        # A null source_date is an explicit unknown, not missing provenance.
-        # The source remains traceable through source_type, original_identifier and original_title.
-        # Keep the warning emitted above, but do not reject every record that references it.
         if source.get("source_date") is not None and not _valid_date(source.get("source_date")):
-            incomplete_ids.add(source_id)
+            incomplete_ids.add(source_id)  # a malformed (non-null) date is a data error; a missing one is not
         if _sensitive_fields(source):
             _issue(report, "sensitive-content-review-required", "warning", source_row=row_number)
-    return sources, source_rows, incomplete_ids, ambiguous_ids
+    undated_ids -= incomplete_ids  # an unidentifiable source stays a rejection, not just a warning
+    return sources, source_rows, incomplete_ids, ambiguous_ids, undated_ids
 
 
 def _check_artifact_content(path: Path, extension: str, report: dict[str, Any], index: int) -> None:
@@ -461,6 +461,7 @@ def _validate_records(
     incomplete_source_ids: set[str],
     conflicting_source_ids: set[str],
     ambiguous_source_ids: set[str],
+    undated_source_ids: set[str],
     report: dict[str, Any],
     declared_paths: set[str],
 ) -> tuple[list[dict[str, Any]], dict[str, list[int]]]:
@@ -636,6 +637,8 @@ def _validate_records(
                             _mark_record(entry, "unknown-source-reference", report, "error")
                         elif source_id in incomplete_source_ids:
                             _mark_record(entry, "missing-provenance", report, "error")
+                        elif source_id in undated_source_ids:
+                            _mark_record(entry, "source-date-unknown", report, "warning")
                         if isinstance(source_id, str) and source_id in conflicting_source_ids:
                             _mark_record(entry, "duplicate-source-identifier-conflict", report, "warning")
                 if not isinstance(data.get("relationships"), list):
@@ -974,7 +977,7 @@ def _inspect_package(package_dir: str | Path) -> dict[str, Any]:
     declared_paths = {"manifest.json"}
     declared_paths.add(manifest["records"])
 
-    sources, source_rows, incomplete_source_ids, ambiguous_source_ids = _validate_source_manifest(
+    sources, source_rows, incomplete_source_ids, ambiguous_source_ids, undated_source_ids = _validate_source_manifest(
         root, manifest.get("sources"), report, declared_paths
     )
     conflicting_source_ids = _mark_source_identifier_conflicts(sources, report)
@@ -985,7 +988,7 @@ def _inspect_package(package_dir: str | Path) -> dict[str, Any]:
     entries, id_rows = _validate_records(
         root, manifest.get("records"), catalog["system_codes"],
         set(manifest["relationship_types"]), source_rows, incomplete_source_ids,
-        conflicting_source_ids, ambiguous_source_ids,
+        conflicting_source_ids, ambiguous_source_ids, undated_source_ids,
         report, declared_paths,
     )
     _validate_relationships(
