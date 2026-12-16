@@ -3,7 +3,7 @@ name: tests
 on:
   pull_request:
   push:
-    branches: ["ci/**", "fix/**", "feature/**"]
+    branches: ["ci/**", "fix/**", "feature/**", "integration/**"]
 
 permissions:
   contents: read
