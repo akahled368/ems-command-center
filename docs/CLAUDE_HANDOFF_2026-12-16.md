@@ -1,12 +1,12 @@
 # Claude Handoff — EMS Command Center Consolidation
 
-**Snapshot date:** 2026-12-16 (Africa/Cairo)  
-**Repository:** https://github.com/akahled368/ems-command-center  
-**Canonical integration PR:** https://github.com/akahled368/ems-command-center/pull/26  
-**Integration branch:** `integration/ems-command-center-phase-1-10`  
-**Current branch HEAD at snapshot:** `90f7e78655afc96fe5311066d083f180a5dfc415`  
-**Validated source HEAD:** `a491cb0f40f0da0d2ca048b14263a6778bfef973`  
-**Integration base:** `feature/specialist-workspaces-boundary` at `56338d328defcdaf9dbf4ed521f3bacbae7868af`  
+**Snapshot date:** 2026-12-16 (Africa/Cairo)
+**Repository:** https://github.com/akahled368/ems-command-center
+**Canonical integration PR:** https://github.com/akahled368/ems-command-center/pull/26
+**Integration branch:** `integration/ems-command-center-phase-1-10`
+**Current branch HEAD at snapshot:** `90f7e78655afc96fe5311066d083f180a5dfc415`
+**Validated source HEAD:** `a491cb0f40f0da0d2ca048b14263a6778bfef973`
+**Integration base:** `feature/specialist-workspaces-boundary` at `56338d328defcdaf9dbf4ed521f3bacbae7868af`
 **Owner boundary:** no merge to `main`, no deployment, no production data, no live sync, no schema migration, and no permission changes without explicit owner approval.
 
 > This document is the handoff index, not a claim that every outstanding branch has already been reconciled. Read it before touching code. GitHub branch/PR state is authoritative for code; the linked Notion pages are the context and decision record.
