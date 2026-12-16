@@ -109,7 +109,14 @@
       out.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
     }
     out.push(K.section(t('home.systems'), [systemList(), h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))]));
-    out.push(K.section(t('home.performance'), K.empty(t('home.noperf'))));
+    var performance = C.taskPerformance(taskItems, s.audit || [], today);
+    out.push(K.section(t('home.performance'), h('div', { class: 'stats' },
+      stat(K.lang === 'en' ? 'Completed · 7 days' : 'أُنجزت · ٧ أيام', String(performance.completed7d)),
+      stat(K.lang === 'en' ? 'Started · 7 days' : 'بدأت · ٧ أيام', String(performance.started7d)),
+      stat(K.lang === 'en' ? 'Created · 7 days' : 'أُضيفت · ٧ أيام', String(performance.created7d)),
+      stat(K.lang === 'en' ? 'Open tasks' : 'مهام مفتوحة', String(performance.open)),
+      stat(K.lang === 'en' ? 'Blocked' : 'متعطلة', String(performance.blocked)),
+      stat(K.lang === 'en' ? 'Overdue' : 'متأخرة', String(performance.overdue)))));
     return out;
   }
 
