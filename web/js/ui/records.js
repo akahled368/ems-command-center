@@ -4,16 +4,32 @@
   var E = root.EMS, S = E.schema, K = E.ui, h = K.h, t = K.t, M = E.model;
   var store = K.store;
 
-  function findRecord(c, id) { return c === 'projects' ? K.projects.find(id) : store.find(c, id); }
-  function saveRecord(c, input) { return c === 'projects' ? K.projects.save(input) : store.saveRecord(c, input); }
-  function removeRecord(c, id) { return c === 'projects' ? K.projects.remove(id) : store.removeRecord(c, id); }
-  function listRecords(c) { return c === 'projects' ? K.projects.list() : store.state[c].slice(); }
+  function findRecord(c, id) { return c === 'projects' ? K.projects.find(id) : c === 'decisions' ? K.decisions.find(id) : store.find(c, id); }
+  function saveRecord(c, input) { return c === 'projects' ? K.projects.save(input) : c === 'decisions' ? K.decisions.save(input) : store.saveRecord(c, input); }
+  function removeRecord(c, id) { return c === 'projects' ? K.projects.remove(id) : c === 'decisions' ? K.decisions.remove(id) : store.removeRecord(c, id); }
+  function listRecords(c) { return c === 'projects' ? K.projects.list() : c === 'decisions' ? K.decisions.list() : store.state[c].slice(); }
 
   function spec(c) { return S.collections[c]; }
   function href(c, id) { return '#/rec/' + c + '/' + encodeURIComponent(id); }
   K.recHref = href;
   function title(c, r) { return S.titleOf(spec(c), r, function (cc, id) { return findRecord(cc, id); }); }
   K.recTitle = title;
+
+  K.extras = K.extras || {};
+  K.extras.decisions = function (record) {
+    var transitions = record.status === 'Proposed' ? ['Approved', 'On Hold', 'Rejected'] :
+      record.status === 'On Hold' ? ['Proposed', 'Approved', 'Rejected'] : [];
+    if (!transitions.length) return null;
+    var labels = { Approved: K.lang === 'en' ? 'Approve' : 'اعتماد', 'On Hold': K.lang === 'en' ? 'Put on hold' : 'تعليق', Rejected: K.lang === 'en' ? 'Reject' : 'رفض', Proposed: K.lang === 'en' ? 'Return to proposed' : 'إعادة كمقترح' };
+    return K.section(K.lang === 'en' ? 'Decision actions' : 'إجراءات القرار', h('div', { class: 'actions' }, transitions.map(function (status) {
+      return h('button', { class: 'btn' + (status === 'Approved' ? ' primary' : status === 'Rejected' ? ' danger' : ''), type: 'button', onclick: function () {
+        var result = K.decisions.transition(record.id, status);
+        if (result.errors) K.st.flash = result.errors.join(', ');
+        else K.st.flash = K.lang === 'en' ? 'Decision status updated.' : 'تم تحديث حالة القرار.';
+        K.render();
+      } }, labels[status]);
+    })));
+  };
 
   function refTitle(fl, id) { var r = id && findRecord(fl.to, id); return r ? title(fl.to, r) : ''; }
 
