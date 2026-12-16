@@ -221,7 +221,7 @@
     S.order.forEach(function (c) {
       var sp = S.collections[c];
       if (sp.private || sp.hidden) return;   /* private modules stay out of global search */
-      s[c].forEach(function (r) {
+      (c === 'notes' ? K.knowledge.list() : s[c]).forEach(function (r) {
         docs.push({ kind: c, title: K.recTitle(c, r), href: K.recHref(c, r.id),
           text: sp.fields.filter(function (f) { return f.t === 't' || f.t === 'l' || f.t === 's'; }).map(function (f) { return r[f.k]; }).join(' ') });
       });
