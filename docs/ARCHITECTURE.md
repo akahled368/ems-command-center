@@ -58,3 +58,17 @@ The first implementation seam is introduced without changing the persisted data 
 The repository port intentionally preserves the existing API used by current screens. It is an anti-corruption boundary for this first slice, not yet a domain-level redesign. The composition root now selects browser storage (with the existing in-memory fallback), creates the concrete `core/store.js` adapter, and exposes only the repository, a storage-health flag, and preference accessors. UI modules no longer access `localStorage` or instantiate the concrete store. Storage key, schema version, backup and import/restore formats are unchanged. Tests in `tests/platform.test.js` cover composition, save/find, backup/restore, integrity, contract validation, adapter encapsulation, and the presentation persistence boundary.
 
 Next: progressively move UI call sites to explicit application use cases, then split domain policies from persistence operations only where tests demonstrate safe boundaries. Do not replace localStorage or introduce remote sync until a measured need and migration plan exist.
+
+
+## Tasks & Execution bounded context — Stage 3 (2026-12-16)
+
+The first application-level bounded context is extracted behind the repository port:
+
+- `web/js/application/tasks.js` exposes the Tasks use cases: list, find, save, and setFocus. It depends on the repository contract, not on browser storage, DOM APIs, or the concrete store implementation.
+- `web/js/ui/kit.js` creates the service from the composition root's repository and exposes it to presentation modules as `K.tasks`.
+- Main task list/detail/form interactions and specialist task summaries use the Tasks service for task-specific reads and writes.
+- Existing task validation, focus limits, audit behavior, and persistence remain in the current model/store adapter. This stage moves the application boundary; it does not duplicate or rewrite domain rules.
+- The new module is loaded by the application shell and included in the offline service-worker cache.
+- `tests/tasks_application.test.js` covers contract validation, use-case delegation, integration with the existing in-memory store adapter, and the UI boundary.
+
+No task schema, storage key, backup/import format, or store implementation was changed. This is the first bounded-context extraction, not a claim that every cross-domain read has been eliminated. No real data, migration, cloud integration, merge to main, or deployment is part of this stage.
