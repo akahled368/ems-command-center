@@ -4,10 +4,10 @@
   var E = root.EMS, S = E.schema, K = E.ui, h = K.h, t = K.t, M = E.model;
   var store = K.store;
 
-  function findRecord(c, id) { return c === 'projects' ? K.projects.find(id) : c === 'decisions' ? K.decisions.find(id) : store.find(c, id); }
-  function saveRecord(c, input) { return c === 'projects' ? K.projects.save(input) : c === 'decisions' ? K.decisions.save(input) : store.saveRecord(c, input); }
-  function removeRecord(c, id) { return c === 'projects' ? K.projects.remove(id) : c === 'decisions' ? K.decisions.remove(id) : store.removeRecord(c, id); }
-  function listRecords(c) { return c === 'projects' ? K.projects.list() : c === 'decisions' ? K.decisions.list() : store.state[c].slice(); }
+  function findRecord(c, id) { return c === 'projects' ? K.projects.find(id) : c === 'decisions' ? K.decisions.find(id) : c === 'notes' ? K.knowledge.find(id) : store.find(c, id); }
+  function saveRecord(c, input) { return c === 'projects' ? K.projects.save(input) : c === 'decisions' ? K.decisions.save(input) : c === 'notes' ? K.knowledge.save(input) : store.saveRecord(c, input); }
+  function removeRecord(c, id) { return c === 'projects' ? K.projects.remove(id) : c === 'decisions' ? K.decisions.remove(id) : c === 'notes' ? K.knowledge.remove(id) : store.removeRecord(c, id); }
+  function listRecords(c) { return c === 'projects' ? K.projects.list() : c === 'decisions' ? K.decisions.list() : c === 'notes' ? K.knowledge.list() : store.state[c].slice(); }
 
   function spec(c) { return S.collections[c]; }
   function href(c, id) { return '#/rec/' + c + '/' + encodeURIComponent(id); }
