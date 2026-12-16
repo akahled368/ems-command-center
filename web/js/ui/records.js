@@ -4,13 +4,18 @@
   var E = root.EMS, S = E.schema, K = E.ui, h = K.h, t = K.t, M = E.model;
   var store = K.store;
 
+  function findRecord(c, id) { return c === 'projects' ? K.projects.find(id) : store.find(c, id); }
+  function saveRecord(c, input) { return c === 'projects' ? K.projects.save(input) : store.saveRecord(c, input); }
+  function removeRecord(c, id) { return c === 'projects' ? K.projects.remove(id) : store.removeRecord(c, id); }
+  function listRecords(c) { return c === 'projects' ? K.projects.list() : store.state[c].slice(); }
+
   function spec(c) { return S.collections[c]; }
   function href(c, id) { return '#/rec/' + c + '/' + encodeURIComponent(id); }
   K.recHref = href;
-  function title(c, r) { return S.titleOf(spec(c), r, function (cc, id) { return store.find(cc, id); }); }
+  function title(c, r) { return S.titleOf(spec(c), r, function (cc, id) { return findRecord(cc, id); }); }
   K.recTitle = title;
 
-  function refTitle(fl, id) { var r = id && store.find(fl.to, id); return r ? title(fl.to, r) : ''; }
+  function refTitle(fl, id) { var r = id && findRecord(fl.to, id); return r ? title(fl.to, r) : ''; }
 
   function meta(c, r) {
     var out = [];
@@ -59,7 +64,7 @@
         if (fl.req || !fl.def) opts.unshift(['', t('choose')]);
         ctl = h('select', { name: fl.k, id: id }, opts.map(function (o) { return h('option', { value: o[0], selected: o[0] === val }, o[1]); }));
       } else if (fl.t === 'r') {
-        var targets = store.state[fl.to].map(function (r) { return [r.id, title(fl.to, r)]; });
+        var targets = (fl.to === 'projects' ? K.projects.list() : store.state[fl.to]).map(function (r) { return [r.id, title(fl.to, r)]; });
         ctl = h('select', { name: fl.k, id: id }, [['', t('none')]].concat(targets).map(function (o) { return h('option', { value: o[0], selected: o[0] === val }, o[1]); }));
       } else ctl = h('input', { name: fl.k, id: id, value: val || '', dir: 'auto', autocomplete: 'off' });
       return h('div', { class: 'field' }, h('label', { for: id }, K.fieldLabel(fl) + (fl.req ? ' *' : '')), ctl,
@@ -71,7 +76,7 @@
       ev.preventDefault();
       var data = rec ? { id: rec.id } : {};
       new FormData(form).forEach(function (value, key) { data[key] = value; });
-      var res = store.saveRecord(c, data);
+      var res = saveRecord(c, data);
       if (res.errors) { errors.show(res.errors, c); return; }
       K.st.flash = t('saved');
       var target = href(c, res.record.id);
@@ -88,7 +93,7 @@
   K.deleteButton = function (c, id, backHash) {
     return h('button', { class: 'btn danger', onclick: function () {
       if (!root.confirm(t('delete.confirm'))) return;
-      var res = store.removeRecord(c, id);
+      var res = removeRecord(c, id);
       if (res.error) { K.st.flash = res.error === 'in-use' ? t('err.in-use', { x: res.blockers.map(function (b) { return K.L(spec(b).name); }).join('، ') }) : t('err.' + res.error); K.render(); return; }
       K.st.flash = t('deleted');
       if (location.hash === backHash) K.render(); else location.hash = backHash;
@@ -109,7 +114,7 @@
   }
 
   K.recView = function (c, id) {
-    var rec = store.find(c, id), sp = spec(c);
+    var rec = findRecord(c, id), sp = spec(c);
     if (!rec) return null;
     var rows = [];
     sp.fields.forEach(function (fl) {
@@ -117,7 +122,7 @@
       if (v === '' || v === null || v === undefined || (fl.hidden && !v)) return;
       var node;
       if (fl.t === 's') node = fl.k === 'system' ? v : K.opt(v);
-      else if (fl.t === 'r') { var tr = store.find(fl.to, v); node = tr ? K.a(href(fl.to, v), '', K.bdi(title(fl.to, tr))) : '-'; }
+      else if (fl.t === 'r') { var tr = findRecord(fl.to, v); node = tr ? K.a(href(fl.to, v), '', K.bdi(title(fl.to, tr))) : '-'; }
       else if (fl.t === 'n') node = K.bdi(K.num(v));
       else node = linkify(String(v));
       rows.push([h('dt', null, K.fieldLabel(fl)), h('dd', { dir: 'auto' }, node)]);
@@ -139,7 +144,7 @@
   K.listView = function (c) {
     var sp = spec(c);
     if (!sp || sp.hidden) return null;
-    var records = store.state[c].slice().reverse();
+    var records = listRecords(c).slice().reverse();
     return [h('div', { class: 'block-head' }, h('h1', null, K.L(sp.name)), K.btnLink('#/add/' + c, t('add'), 'primary')), K.recList(c, records),
       h('p', null, K.a('#/system/' + sp.sys, 'backlink', t('back')))];
   };
