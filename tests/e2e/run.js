@@ -38,7 +38,19 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   const shot = (n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   const overflow = async (n) => check('no horizontal overflow: ' + n, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
 
-  await p.goto(BASE); await p.waitForSelector('h1');
+  await p.goto(BASE);
+  try {
+    await p.waitForSelector('main h1', { timeout: 10000 });
+  } catch (error) {
+    const startup = await p.evaluate(() => ({
+      title: document.title,
+      readyState: document.readyState,
+      appHtml: (document.getElementById('app') || {}).innerHTML || '',
+      scripts: Array.from(document.scripts).map((script) => script.src).filter(Boolean)
+    }));
+    console.error('EMS startup diagnostics:', JSON.stringify({ errors: errs, startup }));
+    throw error;
+  }
   check('empty state shown first', (await text()).includes('ابدأ ببياناتك'));
   await shot('01-empty');
 
