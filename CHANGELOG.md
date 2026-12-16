@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased - feature/historical-ingestion-readiness (review fixes)
+- Owner decision: an identifiable source with no date is a warning (`source-date-unknown`), not a rejection; unidentifiable sources still reject. 5 new tests (42 historical tests).
 - Duplicate `source_id` now makes all affected references ambiguous (no first-wins); duplicate `record_id` is a duplicate candidate (identical) or conflict (different), never auto-merged.
 - Cycle detection flags only real cycle edges (strongly connected components, iterative).
 - Safe handling of corrupt input: deep JSON, NUL, invalid paths, ValueError/RecursionError, surrogates; coded errors only.

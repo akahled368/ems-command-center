@@ -506,6 +506,53 @@ class HistoricalIngestionHardeningTests(_PackageCase):
         self.assertLess(time.time() - start, 12)
         self.assertEqual(result["report"]["records_seen"], 3000)
 
+    def _source_case(self, mutate):
+        sp = self.package / "sources.json"
+        data = json.loads(sp.read_text(encoding="utf-8"))
+        mutate(data["sources"][0])
+        sp.write_text(json.dumps(data), encoding="utf-8")
+        sid = data["sources"][0]["source_id"]
+        records = self.records()
+        row = next(i for i, r in enumerate(records) if sid in r["source_refs"]) + 1
+        result = inspect_package(self.package)
+        return result, self.outcomes(result)[row], sid
+
+    def test_source_known_with_date_has_no_date_warning(self):
+        result, out, _ = self._source_case(lambda src: None)
+        self.assertNotIn("missing-provenance", out["issue_codes"])
+        self.assertNotIn("source-date-unknown", out["issue_codes"])
+
+    def test_source_identifiable_without_date_is_warning_not_rejection(self):
+        for mutate in (lambda s_: s_.update(source_date=None), lambda s_: s_.pop("source_date")):
+            result, out, _ = self._source_case(mutate)
+            self.assertNotEqual(out["outcome"], "rejected", out)
+            self.assertNotIn("missing-provenance", out["issue_codes"])
+            self.assertIn("source-date-unknown", out["issue_codes"])
+            issues = [i for i in result["report"]["issues"] if i["code"] == "source-date-unknown"]
+            self.assertTrue(issues and all(i["severity"] == "warning" for i in issues))
+            self.assertNotIn("source-missing-fields", self.issue_codes(result))
+
+    def test_malformed_non_null_source_date_is_still_a_data_error(self):
+        result, out, _ = self._source_case(lambda s_: s_.update(source_date="31/02/2020"))
+        self.assertEqual(out["outcome"], "rejected")
+
+    def test_unidentifiable_source_is_rejected_even_without_date_question(self):
+        for mutate in (lambda s_: s_.update(original_identifier="", source_date=None),
+                       lambda s_: s_.update(original_title=None, source_date=None),
+                       lambda s_: s_.update(source_type="", source_date=None),
+                       lambda s_: s_.pop("original_identifier")):
+            result, out, _ = self._source_case(mutate)
+            self.assertEqual(out["outcome"], "rejected", out)
+            self.assertIn("missing-provenance", out["issue_codes"])
+
+    def test_unknown_source_reference_is_rejected(self):
+        records = self.records()
+        records[0]["source_refs"] = ["NO-SUCH-SOURCE"]
+        self.write_records(records)
+        out = self.outcomes(inspect_package(self.package))[1]
+        self.assertEqual(out["outcome"], "rejected")
+        self.assertIn("unknown-source-reference", out["issue_codes"])
+
     def test_dry_run_proves_no_write_and_has_no_apply_path(self):
         import hashlib as h
         def tree():
