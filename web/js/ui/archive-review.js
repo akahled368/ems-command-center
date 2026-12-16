@@ -92,15 +92,20 @@
     var title = sensitive && !allowed ? label('restricted.title') : item.title;
     var rows = [
       [label('source'), optionLabel(item.sourceType)], [label('provider'), item.provider],
-      [label('source.ref'), item.sourceRef], [label('source.date'), item.sourceDate || label('unknown')],
+      [label('source.date'), item.sourceDate || label('unknown')],
       [label('domain'), item.domainTags.join(', ')], [label('system'), item.systemCodes.join(', ')],
       [label('privacy'), optionLabel(item.privacyClass)], [label('review'), optionLabel(item.reviewStatus)]
     ];
-    if (item.originalIdentifier && data.canShowMetadata(item)) rows.push([label('original.id'), item.originalIdentifier]);
+    if (data.canShowMetadata(item)) {
+      if (item.sourceRef) rows.push([label('source.ref'), item.sourceRef]);
+      if (item.originalIdentifier) rows.push([label('original.id'), item.originalIdentifier]);
+    }
     var relationships = item.relationshipRefs && item.relationshipRefs.length
       ? item.relationshipRefs.map(function (relatedId) {
         var related = data.record(relatedId);
-        return K.a(recordHref(relatedId), '', K.bdi(related ? safeTitle(related) : relatedId));
+        return related && data.canShowMetadata(related)
+          ? K.a(recordHref(relatedId), '', K.bdi(safeTitle(related)))
+          : K.bdi(label('restricted.title'));
       }) : K.empty(label('none'));
     var preview;
     if (allowed) preview = h('div', { class: 'panel archive-preview' }, h('h2', null, label('preview')), h('p', { dir: 'auto' }, item.content));

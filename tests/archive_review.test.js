@@ -27,6 +27,9 @@ test('restricted and unclassified content is hidden until explicit preview autho
   assert.strictEqual(review.authorizePreview(item.id, true).ok, true);
   assert.strictEqual(review.canShowContent(item), true);
   assert.strictEqual(review.canShowMetadata(item), true);
+  assert.strictEqual(review.canShowMetadata(review.record('demo-memory-001')), false);
+  assert.strictEqual(review.canShowMetadata(review.record('demo-conversation-001')), false);
+  assert.strictEqual(review.canShowMetadata(review.record('demo-mailbox-001')), true);
 });
 
 test('review decisions append before/after events without storing content in audit', () => {
