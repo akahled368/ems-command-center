@@ -20,6 +20,10 @@
       if (!adapter.state || !Array.isArray(adapter.state.tasks)) throw new TypeError('repository-task-collection-required');
       return adapter.state.tasks.slice();
     };
+    port.listProjects = function () {
+      if (!adapter.state || !Array.isArray(adapter.state.projects)) throw new TypeError('repository-project-collection-required');
+      return adapter.state.projects.slice();
+    };
     Object.defineProperties(port, {
       state: { enumerable: true, get: function () { return adapter.state; } },
       status: { enumerable: true, get: function () { return adapter.status; } }
