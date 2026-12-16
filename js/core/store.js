@@ -1,88 +1,102 @@
-/* On-device persistence, audit trail, import and export. */
+/* On-device persistence, audit trail, import, restore and export. No DOM. */
 (function (root) {
   'use strict';
   var E = root.EMS = root.EMS || {};
-  var M = E.model;
+  var M = E.model, S = E.schema;
   var KEY = 'ems-command-center';
-  var SCHEMA = 'ems-command-center/1';
+  var PREV = KEY + '-prev';
+  var SCHEMA = 'ems-command-center/2';
+  var OLD_SCHEMAS = ['ems-command-center/1'];
+  var COLLS = ['tasks'].concat(S.order);
+  var TITLE_MATCH = { tasks: 1, projects: 1, decisions: 1, courses: 1, parties: 1, habits: 1, goals: 1, skills: 1 };
 
-  function empty() { return { schema: SCHEMA, tasks: [], projects: [], decisions: [], audit: [] }; }
+  function empty() {
+    var s = { schema: SCHEMA, audit: [] };
+    COLLS.forEach(function (c) { s[c] = []; });
+    return s;
+  }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
+  function build(coll, input, now) { return coll === 'tasks' ? M.makeTask(input, now) : S.coerce(S.collections[coll], input, now); }
+  function hasTitle(coll, r) { return coll === 'tasks' ? !!r.title : (S.collections[coll].noTitle ? true : !!r.title); }
 
-  function makeProject(p, now) {
-    return {
-      id: str(p.id) || M.newId('proj'), type: 'project', title: str(p.title), system: str(p.system),
-      status: M.PROJECT_STATUS.indexOf(p.status) >= 0 ? p.status : 'Planning',
-      label: M.LABELS.indexOf(p.label) >= 0 ? p.label : 'owner-reported', source: str(p.source),
-      createdAt: str(p.createdAt) || now, updatedAt: str(p.updatedAt) || now
-    };
+  /* Refs that point nowhere. Empty when every relationship is consistent. */
+  function integrity(state) {
+    var bad = [];
+    function ids(c) { var o = {}; (state[c] || []).forEach(function (r) { o[r.id] = 1; }); return o; }
+    var cache = {};
+    function has(c, id) { cache[c] = cache[c] || ids(c); return !!cache[c][id]; }
+    state.tasks.forEach(function (t) { if (t.projectId && !has('projects', t.projectId)) bad.push({ coll: 'tasks', id: t.id, field: 'projectId' }); });
+    S.order.forEach(function (c) {
+      S.collections[c].fields.forEach(function (fl) {
+        if (fl.t !== 'r') return;
+        (state[c] || []).forEach(function (r) { if (r[fl.k] && !has(fl.to, r[fl.k])) bad.push({ coll: c, id: r.id, field: fl.k }); });
+      });
+    });
+    return bad;
   }
 
-  function makeDecision(d, now) {
-    return {
-      id: str(d.id) || M.newId('dec'), type: 'decision', title: str(d.title), system: str(d.system),
-      status: str(d.status), date: M.isDate(str(d.date)) ? str(d.date) : '',
-      label: M.LABELS.indexOf(d.label) >= 0 ? d.label : 'owner-reported', source: str(d.source),
-      createdAt: str(d.createdAt) || now, updatedAt: str(d.updatedAt) || now
-    };
-  }
-
-  /* Accepts a full backup, or the Handoff Guard tasks.json array. */
+  /* Accepts a full backup (current or previous schema), or the Handoff Guard tasks.json array. */
   function parseImport(text, now) {
     var data;
     try { data = JSON.parse(text); } catch (e) { return { error: 'bad-json' }; }
-    var rows, projects = [], decisions = [], audit = [];
+    var rows = {}, audit = [], full = false;
     if (Array.isArray(data)) {
-      rows = data.map(function (r) {
+      rows.tasks = data.map(function (r) {
         r = r || {};
-        return {
-          title: r.name, system: r.system, status: r.status, priority: r.priority, due: r.due,
-          nextAction: r.next_action === true ? true : r.next_action || '',
-          blocker: r.blocker === true ? true : r.blocker || '',
-          evidence: r.evidence === true ? true : r.evidence || '',
-          label: 'needs-review', source: 'tasks.json import'
-        };
+        return { title: r.name, system: r.system, status: r.status, priority: r.priority, due: r.due,
+          nextAction: r.next_action === true ? true : r.next_action || '', blocker: r.blocker === true ? true : r.blocker || '',
+          evidence: r.evidence === true ? true : r.evidence || '', label: 'needs-review', source: 'tasks.json import' };
       });
-    } else if (data && data.schema === SCHEMA && Array.isArray(data.tasks)) {
-      rows = data.tasks;
-      projects = Array.isArray(data.projects) ? data.projects : [];
-      decisions = Array.isArray(data.decisions) ? data.decisions : [];
+    } else if (data && (data.schema === SCHEMA || OLD_SCHEMAS.indexOf(data.schema) >= 0) && Array.isArray(data.tasks)) {
+      full = true;
+      COLLS.forEach(function (c) { rows[c] = Array.isArray(data[c]) ? data[c] : []; });
       audit = Array.isArray(data.audit) ? data.audit : [];
-    } else {
-      return { error: 'unknown-format' };
-    }
-    var invalid = 0;
-    function keep(x) { if (!x.title) invalid++; return !!x.title; }
-    var out = {
-      tasks: rows.map(function (r) { return M.makeTask(r || {}, now); }).filter(keep),
-      projects: projects.map(function (p) { return makeProject(p || {}, now); }).filter(keep),
-      decisions: decisions.map(function (d) { return makeDecision(d || {}, now); }).filter(keep),
-      audit: audit
-    };
+    } else return { error: 'unknown-format' };
+    var invalid = 0, out = { data: {}, audit: audit, full: full };
+    COLLS.forEach(function (c) {
+      out.data[c] = (rows[c] || []).map(function (r) { return build(c, r || {}, now); })
+        .filter(function (x) { var ok = hasTitle(c, x); if (!ok) invalid++; return ok; });
+    });
     out.invalid = invalid;
     return out;
   }
 
   var IGNORE = { id: 1, createdAt: 1, updatedAt: 1 };
   function sameContent(a, b) {
-    return Object.keys(a).every(function (k) { return IGNORE[k] || a[k] === b[k]; });
+    return Object.keys(a).every(function (k) { return IGNORE[k] || a[k] === b[k] || (a[k] !== a[k] && b[k] !== b[k]); });
+  }
+  function matchKey(coll, r) {
+    if (coll === 'habitlogs') return r.habitId + '|' + r.date;
+    return TITLE_MATCH[coll] ? M.normalize(r.title) : null;
   }
 
-  /* Matches by id, then by title. Never changes anything: returns what would happen. */
+  /* Reports what an import would do. Changes nothing. */
   function planImport(state, incoming) {
     var plan = { add: [], same: [], conflict: [], invalid: incoming.invalid || 0 };
-    ['tasks', 'projects', 'decisions'].forEach(function (coll) {
-      var byId = {}, byTitle = {}, used = {};
-      state[coll].forEach(function (x) { byId[x.id] = x; byTitle[M.normalize(x.title)] = x; });
-      incoming[coll].forEach(function (inc) {
-        var cur = byId[inc.id] || byTitle[M.normalize(inc.title)];
+    COLLS.forEach(function (coll) {
+      var byId = {}, byKey = {}, used = {};
+      state[coll].forEach(function (x) { byId[x.id] = x; var k = matchKey(coll, x); if (k) byKey[k] = x; });
+      (incoming.data[coll] || []).forEach(function (inc) {
+        var k = matchKey(coll, inc);
+        var cur = byId[inc.id] || (k ? byKey[k] : null);
         if (!cur || used[cur.id]) { plan.add.push({ coll: coll, record: inc }); return; }
         used[cur.id] = true;
         (sameContent(cur, inc) ? plan.same : plan.conflict).push({ coll: coll, record: inc, current: cur });
       });
     });
     return plan;
+  }
+  /* What replacing everything with a full backup would do. */
+  function planRestore(state, incoming) {
+    var rows = [];
+    COLLS.forEach(function (c) {
+      var inIds = {};
+      incoming.data[c].forEach(function (r) { inIds[r.id] = 1; });
+      var removed = state[c].filter(function (r) { return !inIds[r.id]; }).length;
+      if (state[c].length || incoming.data[c].length) rows.push({ coll: c, current: state[c].length, incoming: incoming.data[c].length, removed: removed });
+    });
+    return { rows: rows, valid: incoming.full && !integrity(Object.assign(empty(), incoming.data)).length, full: incoming.full };
   }
 
   function createStore(storage, clock) {
@@ -96,36 +110,40 @@
       if (!raw) return;
       try {
         var d = JSON.parse(raw);
-        if (d.schema !== SCHEMA || !Array.isArray(d.tasks)) throw new Error('schema');
-        state = Object.assign(empty(), d);
+        if ((d.schema !== SCHEMA && OLD_SCHEMAS.indexOf(d.schema) < 0) || !Array.isArray(d.tasks)) throw new Error('schema');
+        state = Object.assign(empty(), d, { schema: SCHEMA });
+        COLLS.forEach(function (c) { if (!Array.isArray(state[c])) state[c] = []; });
       } catch (e) { status = 'corrupt'; }
     }
-
     /* Unreadable saved data is never overwritten; writes are refused until the owner resets. */
-    function commit(next) {
+    function commit(next, keepPrevious) {
       if (status === 'corrupt') return false;
-      try { storage.setItem(KEY, JSON.stringify(next)); status = 'ok'; }
-      catch (e) { status = 'unavailable'; }
+      if (keepPrevious) { try { storage.setItem(PREV, storage.getItem(KEY) || JSON.stringify(empty())); } catch (e) { /* undo unavailable */ } }
+      try { storage.setItem(KEY, JSON.stringify(next)); status = 'ok'; } catch (e) { status = 'unavailable'; }
       state = next;
       listeners.forEach(function (f) { f(); });
       return true;
     }
-
-    function log(next, action, id, fields) {
-      next.audit.push({ at: clock(), action: action, id: id, fields: fields || [] });
+    function log(next, action, coll, rec, fields) {
+      next.audit.push({ at: clock(), action: action, coll: coll, id: rec.id, title: rec.title || '', fields: fields || [] });
     }
-
-    function diff(a, b) {
-      return M.TASK_FIELDS.filter(function (k) { return a[k] !== b[k]; })
+    function fieldKeys(coll) { return coll === 'tasks' ? M.TASK_FIELDS : S.collections[coll].fields.concat([{ k: 'label' }, { k: 'source' }]).map(function (x) { return x.k; }); }
+    function diff(coll, a, b) {
+      return fieldKeys(coll).filter(function (k) { return a[k] !== b[k] && !(a[k] !== a[k] && b[k] !== b[k]); })
         .map(function (k) { return { field: k, before: a[k], after: b[k] }; });
     }
+    function exists(coll, id) { return state[coll].some(function (r) { return r.id === id; }); }
+    function find(coll, id) { return state[coll].filter(function (r) { return r.id === id; })[0] || null; }
 
     var api = {
       load: load,
       get state() { return state; },
       get status() { return status; },
       onChange: function (f) { listeners.push(f); },
+      find: find,
       raw: function () { try { return storage.getItem(KEY) || ''; } catch (e) { return ''; } },
+      bytes: function () { return api.raw().length; },
+      integrity: function () { return integrity(state); },
 
       saveTask: function (input) {
         var now = clock(), next = clone(state);
@@ -135,13 +153,55 @@
         if (!M.isOpen(task)) task.focus = '';
         var errors = M.validateTask(task, prev);
         if (input.due && !M.isDate(input.due)) errors.push('bad-date');
+        if (task.projectId && !exists('projects', task.projectId)) errors.push('bad-ref:projectId');
         if (errors.length) return { errors: errors };
-        var changes = prev ? diff(prev, task) : [];
+        var changes = prev ? diff('tasks', prev, task) : [];
         if (prev && !changes.length) return { task: prev };
         if (prev) next.tasks[i] = task; else next.tasks.push(task);
-        log(next, prev ? 'task.update' : 'task.create', task.id, changes);
+        log(next, prev ? 'update' : 'create', 'tasks', task, changes);
         if (!commit(next)) return { errors: ['storage-corrupt'] };
         return { task: task };
+      },
+
+      saveRecord: function (coll, input) {
+        var spec = S.collections[coll], now = clock(), next = clone(state);
+        if (!spec) return { errors: ['unknown-collection'] };
+        var i = next[coll].map(function (r) { return r.id; }).indexOf(input.id);
+        var prev = i >= 0 ? next[coll][i] : null;
+        var rec = build(coll, Object.assign({}, prev || {}, input, { updatedAt: now }), now);
+        var errors = S.validate(spec, rec, exists);
+        if (errors.length) return { errors: errors };
+        var changes = prev ? diff(coll, prev, rec) : [];
+        if (prev && !changes.length) return { record: prev };
+        if (prev) next[coll][i] = rec; else next[coll].push(rec);
+        log(next, prev ? 'update' : 'create', coll, rec, changes);
+        if (!commit(next)) return { errors: ['storage-corrupt'] };
+        return { record: rec };
+      },
+
+      /* Refuses when another record requires this one; otherwise clears optional links and logs each. */
+      removeRecord: function (coll, id) {
+        var rec = find(coll, id);
+        if (!rec) return { error: 'not-found' };
+        var next = clone(state), blockers = [], clears = [], cascades = [];
+        S.order.forEach(function (c) {
+          S.collections[c].fields.forEach(function (fl) {
+            if (fl.t !== 'r' || fl.to !== coll) return;
+            next[c].filter(function (r) { return r[fl.k] === id; }).forEach(function (r) {
+              if (S.collections[c].cascade || c === 'habitlogs') cascades.push([c, r]);
+              else if (fl.req) blockers.push(c);
+              else clears.push([c, fl.k, r]);
+            });
+          });
+        });
+        if (coll === 'projects') next.tasks.filter(function (t) { return t.projectId === id; }).forEach(function (t) { clears.push(['tasks', 'projectId', t]); });
+        if (blockers.length) return { error: 'in-use', blockers: blockers.filter(function (b, i) { return blockers.indexOf(b) === i; }) };
+        var now = clock();
+        clears.forEach(function (c) { c[2][c[1]] = ''; c[2].updatedAt = now; log(next, 'unlink', c[0], c[2], [{ field: c[1], before: id, after: '' }]); });
+        cascades.forEach(function (c) { next[c[0]] = next[c[0]].filter(function (r) { return r.id !== c[1].id; }); });
+        next[coll] = next[coll].filter(function (r) { return r.id !== id; });
+        log(next, 'delete', coll, rec, []);
+        return commit(next) ? {} : { error: 'storage-corrupt' };
       },
 
       setFocus: function (id, focus) {
@@ -149,60 +209,90 @@
         if (res.error) return res;
         var next = clone(state);
         next.tasks = res.tasks;
-        res.changed.forEach(function (c) { log(next, 'task.focus', c.after.id, diff(c.before, c.after)); });
+        res.changed.forEach(function (c) { log(next, 'focus', 'tasks', c.after, diff('tasks', c.before, c.after)); });
         return commit(next) ? {} : { error: 'storage-corrupt' };
       },
 
+      toggleHabit: function (habitId, date) {
+        var habit = find('habits', habitId);
+        if (!habit || !M.isDate(date)) return { error: 'not-found' };
+        var existing = state.habitlogs.filter(function (l) { return l.habitId === habitId && l.date === date; })[0];
+        if (existing) return api.removeRecord('habitlogs', existing.id);
+        return api.saveRecord('habitlogs', { habitId: habitId, date: date });
+      },
+
+      recordQuiz: function (questionId, correct) {
+        var q = find('questions', questionId);
+        if (!q) return { error: 'not-found' };
+        return api.saveRecord('questions', { id: q.id, attempts: (q.attempts || 0) + 1, correct: (q.correct || 0) + (correct ? 1 : 0) });
+      },
+
+      /* Adds new records; replaces differing ones only when asked. Refused if it would break relationships. */
       applyImport: function (plan, replaceConflicts) {
-        var next = clone(state);
+        var next = clone(state), now = clock();
         plan.add.forEach(function (a) {
           var rec = clone(a.record);
-          if (next[a.coll].some(function (x) { return x.id === rec.id; })) rec.id = M.newId(a.coll);
-          /* Focus from a file must not displace what is already chosen here. */
-          if (rec.focus) {
+          if (a.coll === 'tasks' && rec.focus) {
             var taken = next.tasks.filter(function (t) { return M.isOpen(t) && t.focus === rec.focus; }).length;
             if (!M.isOpen(rec) || taken >= (rec.focus === 'main' ? 1 : 2)) rec.focus = '';
           }
           next[a.coll].push(rec);
-          log(next, 'import.add', rec.id);
+          log(next, 'import.add', a.coll, rec);
         });
         if (replaceConflicts) {
           plan.conflict.forEach(function (c) {
             var i = next[c.coll].map(function (x) { return x.id; }).indexOf(c.current.id);
-            var rec = Object.assign({}, c.record, { id: c.current.id, createdAt: c.current.createdAt, updatedAt: clock() });
+            var rec = Object.assign({}, c.record, { id: c.current.id, createdAt: c.current.createdAt, updatedAt: now });
             if (c.coll === 'tasks') rec.focus = c.current.focus && M.isOpen(rec) ? c.current.focus : '';
             next[c.coll][i] = rec;
-            log(next, 'import.replace', rec.id, c.coll === 'tasks' ? diff(c.current, rec) : []);
+            log(next, 'import.replace', c.coll, rec, diff(c.coll, c.current, rec));
           });
         }
-        return commit(next);
+        if (integrity(next).length) return { error: 'integrity' };
+        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+      },
+
+      /* Replaces everything with a full backup. The previous data is kept for one undo. */
+      restoreAll: function (incoming) {
+        if (!incoming.full) return { error: 'not-full' };
+        var next = empty();
+        COLLS.forEach(function (c) { next[c] = clone(incoming.data[c]); });
+        next.audit = clone(incoming.audit || []);
+        if (integrity(next).length) return { error: 'integrity' };
+        next.audit.push({ at: clock(), action: 'restore', coll: '', id: '', title: '', fields: [] });
+        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+      },
+      hasUndo: function () { try { return !!storage.getItem(PREV); } catch (e) { return false; } },
+      undoImport: function () {
+        var prev; try { prev = storage.getItem(PREV); } catch (e) { return { error: 'none' }; }
+        if (!prev) return { error: 'none' };
+        try { storage.setItem(KEY, prev); storage.removeItem(PREV); } catch (e) { return { error: 'storage-corrupt' }; }
+        status = 'ok'; load(); listeners.forEach(function (f) { f(); });
+        return {};
       },
 
       removeMock: function () {
         var next = clone(state);
-        ['tasks', 'projects', 'decisions'].forEach(function (coll) {
+        COLLS.forEach(function (coll) {
           next[coll] = next[coll].filter(function (x) {
             if (x.label !== 'mock') return true;
-            log(next, 'mock.remove', x.id); return false;
+            log(next, 'mock.remove', coll, x); return false;
           });
         });
+        if (integrity(next).length) return false;
         return commit(next);
       },
 
       exportBackup: function () { return JSON.stringify(state, null, 2); },
-
       /* Same shape the Handoff Guard reads. Demo records are left out. */
       exportGuardTasks: function () {
         return JSON.stringify(state.tasks.filter(function (t) { return t.label !== 'mock'; }).map(function (t) {
-          return {
-            name: t.title, system: t.system, status: t.status, priority: t.priority, due: t.due,
-            next_action: !!t.nextAction, blocker: !!t.blocker, evidence: !!t.evidence
-          };
+          return { name: t.title, system: t.system, status: t.status, priority: t.priority, due: t.due,
+            next_action: !!t.nextAction, blocker: !!t.blocker, evidence: !!t.evidence };
         }), null, 2);
       },
-
       reset: function () {
-        try { storage.removeItem(KEY); } catch (e) { /* stays unavailable */ }
+        try { storage.removeItem(KEY); storage.removeItem(PREV); } catch (e) { /* stays unavailable */ }
         status = 'ok'; state = empty();
         listeners.forEach(function (f) { f(); });
       }
@@ -220,6 +310,6 @@
     };
   }
 
-  E.store = { createStore: createStore, memoryStorage: memoryStorage, parseImport: parseImport,
-    planImport: planImport, KEY: KEY, SCHEMA: SCHEMA };
+  E.store = { createStore: createStore, memoryStorage: memoryStorage, parseImport: parseImport, planImport: planImport,
+    planRestore: planRestore, integrity: integrity, KEY: KEY, PREV: PREV, SCHEMA: SCHEMA, COLLS: COLLS };
 })(typeof window !== 'undefined' ? window : globalThis);
