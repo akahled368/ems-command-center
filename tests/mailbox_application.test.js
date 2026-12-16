@@ -85,7 +85,7 @@ test('Old persisted stores without a mailbox collection load with an empty mailb
 test('Mailbox is excluded from global search and exposed through the OS workspace and offline shell', () => {
   const root = path.join(__dirname, '..');
   const schema = fs.readFileSync(path.join(root, 'web/js/core/schema.js'), 'utf8');
-  const app = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
+  const search = fs.readFileSync(path.join(root, 'web/js/application/search.js'), 'utf8');
   const modules = fs.readFileSync(path.join(root, 'web/js/ui/modules.js'), 'utf8');
   const records = fs.readFileSync(path.join(root, 'web/js/ui/records.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
