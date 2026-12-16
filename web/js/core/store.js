@@ -117,12 +117,37 @@
     }
     /* Unreadable saved data is never overwritten; writes are refused until the owner resets. */
     function commit(next, keepPrevious) {
-      if (status === 'corrupt') return false;
-      if (keepPrevious) { try { storage.setItem(PREV, storage.getItem(KEY) || JSON.stringify(empty())); } catch (e) { /* undo unavailable */ } }
-      try { storage.setItem(KEY, JSON.stringify(next)); status = 'ok'; } catch (e) { status = 'unavailable'; }
+      if (status === 'corrupt') return { error: 'storage-corrupt' };
+      var serialized;
+      try { serialized = JSON.stringify(next); } catch (e) { status = 'unavailable'; return { error: 'storage-unavailable' }; }
+      var previousUndo = null, hadUndo = false;
+      if (keepPrevious) {
+        try {
+          var current = storage.getItem(KEY);
+          previousUndo = storage.getItem(PREV);
+          hadUndo = previousUndo !== null;
+          storage.setItem(PREV, current === null ? JSON.stringify(empty()) : current);
+        } catch (e) {
+          status = 'unavailable';
+          return { error: 'storage-unavailable' };
+        }
+      }
+      try {
+        storage.setItem(KEY, serialized);
+      } catch (e) {
+        if (keepPrevious) {
+          try {
+            if (hadUndo) storage.setItem(PREV, previousUndo);
+            else storage.removeItem(PREV);
+          } catch (rollbackError) { /* keep the original write failure as the reported result */ }
+        }
+        status = 'unavailable';
+        return { error: 'storage-unavailable' };
+      }
+      status = 'ok';
       state = next;
       listeners.forEach(function (f) { f(); });
-      return true;
+      return {};
     }
     function log(next, action, coll, rec, fields) {
       next.audit.push({ at: clock(), action: action, coll: coll, id: rec.id, title: rec.title || '', fields: fields || [] });
@@ -141,8 +166,8 @@
       get status() { return status; },
       onChange: function (f) { listeners.push(f); },
       find: find,
-      raw: function () { try { return storage.getItem(KEY) || ''; } catch (e) { return ''; } },
-      bytes: function () { return api.raw().length; },
+      raw: function () { try { return storage.getItem(KEY) || ''; } catch (e) { return null; } },
+      bytes: function () { var raw = api.raw(); return raw === null ? 0 : raw.length; },
       integrity: function () { return integrity(state); },
 
       saveTask: function (input) {
@@ -159,7 +184,8 @@
         if (prev && !changes.length) return { task: prev };
         if (prev) next.tasks[i] = task; else next.tasks.push(task);
         log(next, prev ? 'update' : 'create', 'tasks', task, changes);
-        if (!commit(next)) return { errors: ['storage-corrupt'] };
+        var saved = commit(next);
+        if (saved.error) return { errors: [saved.error] };
         return { task: task };
       },
 
@@ -175,7 +201,8 @@
         if (prev && !changes.length) return { record: prev };
         if (prev) next[coll][i] = rec; else next[coll].push(rec);
         log(next, prev ? 'update' : 'create', coll, rec, changes);
-        if (!commit(next)) return { errors: ['storage-corrupt'] };
+        var saved = commit(next);
+        if (saved.error) return { errors: [saved.error] };
         return { record: rec };
       },
 
@@ -201,7 +228,7 @@
         cascades.forEach(function (c) { next[c[0]] = next[c[0]].filter(function (r) { return r.id !== c[1].id; }); });
         next[coll] = next[coll].filter(function (r) { return r.id !== id; });
         log(next, 'delete', coll, rec, []);
-        return commit(next) ? {} : { error: 'storage-corrupt' };
+        return commit(next);
       },
 
       setFocus: function (id, focus) {
@@ -210,7 +237,7 @@
         var next = clone(state);
         next.tasks = res.tasks;
         res.changed.forEach(function (c) { log(next, 'focus', 'tasks', c.after, diff('tasks', c.before, c.after)); });
-        return commit(next) ? {} : { error: 'storage-corrupt' };
+        return commit(next);
       },
 
       toggleHabit: function (habitId, date) {
@@ -249,7 +276,7 @@
           });
         }
         if (integrity(next).length) return { error: 'integrity' };
-        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+        return commit(next, true);
       },
 
       /* Replaces everything with a full backup. The previous data is kept for one undo. */
@@ -260,13 +287,27 @@
         next.audit = clone(incoming.audit || []);
         if (integrity(next).length) return { error: 'integrity' };
         next.audit.push({ at: clock(), action: 'restore', coll: '', id: '', title: '', fields: [] });
-        return commit(next, true) ? {} : { error: 'storage-corrupt' };
+        return commit(next, true);
       },
       hasUndo: function () { try { return !!storage.getItem(PREV); } catch (e) { return false; } },
       undoImport: function () {
-        var prev; try { prev = storage.getItem(PREV); } catch (e) { return { error: 'none' }; }
+        var prev, current;
+        try { prev = storage.getItem(PREV); current = storage.getItem(KEY); } catch (e) { status = 'unavailable'; return { error: 'storage-unavailable' }; }
         if (!prev) return { error: 'none' };
-        try { storage.setItem(KEY, prev); storage.removeItem(PREV); } catch (e) { return { error: 'storage-corrupt' }; }
+        try {
+          storage.setItem(KEY, prev);
+          storage.removeItem(PREV);
+        } catch (e) {
+          try {
+            if (current === null) storage.removeItem(KEY);
+            else storage.setItem(KEY, current);
+          } catch (rollbackError) {
+            load();
+            status = 'unavailable';
+          }
+          status = 'unavailable';
+          return { error: 'storage-unavailable' };
+        }
         status = 'ok'; load(); listeners.forEach(function (f) { f(); });
         return {};
       },
@@ -279,7 +320,7 @@
             log(next, 'mock.remove', coll, x); return false;
           });
         });
-        if (integrity(next).length) return false;
+        if (integrity(next).length) return { error: 'integrity' };
         return commit(next);
       },
 
@@ -292,9 +333,25 @@
         }), null, 2);
       },
       reset: function () {
-        try { storage.removeItem(KEY); storage.removeItem(PREV); } catch (e) { /* stays unavailable */ }
+        var current, previous;
+        try { current = storage.getItem(KEY); previous = storage.getItem(PREV); } catch (e) {
+          status = 'unavailable';
+          return { error: 'storage-unavailable' };
+        }
+        try {
+          storage.removeItem(PREV);
+          storage.removeItem(KEY);
+        } catch (e) {
+          try {
+            if (previous !== null) storage.setItem(PREV, previous);
+            if (current !== null) storage.setItem(KEY, current);
+          } catch (rollbackError) { /* keep the original reset failure as the reported result */ }
+          status = 'unavailable';
+          return { error: 'storage-unavailable' };
+        }
         status = 'ok'; state = empty();
         listeners.forEach(function (f) { f(); });
+        return {};
       }
     };
     load();
