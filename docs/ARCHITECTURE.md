@@ -95,7 +95,7 @@ The third application-level bounded context introduces explicit decision operati
 
 - `web/js/application/decisions.js` exposes list, find, save, remove, project-scoped lookup, and guarded status transitions.
 - Decision status transitions are constrained to Proposed → Approved / On Hold / Rejected, with On Hold allowed to return to Proposed or move to Approved / Rejected. Approved and Rejected are terminal in this workflow; edits to other decision fields remain possible.
-- Decisions can optionally reference a project through `projectId`. Existing records without the field are normalized to an empty optional reference by the existing schema coercion; no schema-version migration is introduced.
+- Decisions can optionally reference a project through `projectId`. Existing stored records without the field remain readable and are treated as unlinked; a subsequent save normalizes the optional reference to an empty value. No schema-version migration is introduced.
 - The existing generic decision form, list, detail and delete operations route through the Decisions service. The detail view exposes explicit transition actions.
 - Project deletion continues through the existing store's optional-reference cleanup and audit event path, so linked decisions are unlinked rather than silently deleted.
 - The existing status vocabulary, storage key, schema version, backup/import envelope and persistence adapter remain unchanged.
