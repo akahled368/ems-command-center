@@ -125,3 +125,10 @@ Mailbox is a local-first, privacy-protected message and handoff register. It is 
 - Existing stores and backups load without mailbox records as an empty collection. Existing schema version and storage key remain unchanged because the addition is optional and additive; full backup export includes the new collection going forward.
 - The local audit log records creation, edits, removal and status changes through the existing store.
 - No external mail ingestion, live agent report import, or cloud synchronization is implemented.
+
+
+## Persistence failure safeguards — integrated from PR #1 (2026-12-16)
+
+The isolated persistence-failure fix from [PR #1](https://github.com/akahled368/ems-command-center/pull/1) is being carried into the Phase 1–10 integration branch. The storage adapter now treats failed serialization or browser-storage writes as failed operations: it does not replace in-memory state or notify listeners, and it preserves the previous undo snapshot when import/restore writes fail. Undo and reset failures are surfaced instead of being silently treated as success. File-read and storage-unavailable errors have Arabic/English messages.
+
+This change does not make browser localStorage transactional across multiple keys. If rollback itself fails, the operation reports failure and preserves the best available state; it is not an immutable or multi-device recovery system. Validation is pending on the combined integration branch; do not infer success from the standalone PR #1 checks.
