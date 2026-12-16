@@ -3,18 +3,15 @@
   'use strict';
   var E = root.EMS, M = E.model, S = E.schema, doc = root.document;
 
-  var storage;
-  try { storage = root.localStorage; storage.getItem('x'); } catch (e) { storage = E.store.memoryStorage(); storage.volatile = true; }
-  var lang = 'ar';
-  try { lang = root.localStorage.getItem('ems-lang') === 'en' ? 'en' : 'ar'; } catch (e) { /* default */ }
+  var application = E.application.create();
+  var lang = application.getPreference('ems-lang') === 'en' ? 'en' : 'ar';
 
-  var application = E.application.create({ storage: storage });
   var K = E.ui = {
-    storage: storage, store: application.repository,
+    storageVolatile: application.storageVolatile, store: application.repository,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
-    setLang: function (l) { lang = l; try { root.localStorage.setItem('ems-lang', l); } catch (e) { /* session only */ } }
+    setLang: function (l) { lang = l; application.setPreference('ems-lang', l); }
   };
   K.t = function (k, v) { return E.i18n.t(lang, k, v); };
   K.L = function (x) { return Array.isArray(x) ? x[lang === 'en' ? 1 : 0] : x[lang]; };
