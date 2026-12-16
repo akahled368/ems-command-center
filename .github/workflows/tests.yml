@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: ["ci/**", "fix/**", "feature/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Node tests
+        run: node --test tests/*.test.js
+      - name: Handoff Guard tests
+        run: python -m unittest test_ems_tools test_ems_audit
+      - name: Historical ingestion dry-run tests (if present)
+        run: |
+          if [ -f tests/test_historical_ingest.py ]; then
+            python -m unittest tests.test_historical_ingest
+          else
+            echo "Historical ingestion tests are not present on this branch."
+          fi
+      - name: Compile Python sources
+        run: python -m compileall -q ems_audit.py ems_tools.py tools tests
+      - name: Whitespace check
+        run: git diff --check HEAD~1 HEAD
