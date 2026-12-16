@@ -300,14 +300,14 @@
           var snapshot = JSON.parse(prev);
           if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
               (snapshot.schema !== SCHEMA && OLD_SCHEMAS.indexOf(snapshot.schema) < 0) ||
-              !Array.isArray(snapshot.tasks) || !Array.isArray(snapshot.audit)) throw new Error('shape');
+              !Array.isArray(snapshot.tasks) || !Array.isArray(snapshot.audit) || snapshot.audit.some(function (entry) { return !entry || typeof entry !== 'object' || Array.isArray(entry); })) throw new Error('shape');
           var candidate = Object.assign(empty(), snapshot, { schema: SCHEMA });
           COLLS.forEach(function (coll) {
             if (!Array.isArray(snapshot[coll])) throw new Error('collection');
             snapshot[coll].forEach(function (row) {
               if (!row || typeof row !== 'object' || Array.isArray(row) ||
                   typeof row.id !== 'string' || !row.id.trim() ||
-                  typeof row.createdAt !== 'string' || typeof row.updatedAt !== 'string') throw new Error('row');
+                  typeof row.createdAt !== 'string' || typeof row.updatedAt !== 'string' || typeof row.source !== 'string' || M.LABELS.indexOf(row.label) < 0) throw new Error('row');
               if (coll === 'tasks') {
                 if (row.type !== 'task' || typeof row.title !== 'string' || !row.title.trim() ||
                     typeof row.system !== 'string' || !row.system.trim() ||
@@ -327,7 +327,7 @@
                 var value = row[field.k];
                 if (field.t === 'n' && value !== null && (typeof value !== 'number' || !isFinite(value))) throw new Error('number');
                 if (field.t === 'd' && (typeof value !== 'string' || (value !== '' && !M.isDate(value)))) throw new Error('date');
-                if ((field.t === 's' || field.t === 'r' || field.t === 't') && typeof value !== 'string') throw new Error('text');
+                if ((field.t === 's' || field.t === 'r' || field.t === 't' || field.t === 'l') && typeof value !== 'string') throw new Error('text');
                 if (field.t === 's' && field.opts.indexOf(value) < 0 && value !== '' && !field.req) throw new Error('option');
                 if (field.t === 's' && field.opts.indexOf(value) < 0) throw new Error('option');
               });
