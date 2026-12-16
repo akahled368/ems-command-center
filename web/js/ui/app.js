@@ -174,7 +174,7 @@
         control('priority', select('priority', M.PRIORITY.map(function (p) { return [p, p]; }), v.priority)),
         control('due', h('input', { type: 'date', name: 'due', id: 'f-due', value: v.due }))),
       textArea('nextAction'), textArea('blocker'), textArea('acceptance'), textArea('evidence'),
-      control('projectId', select('projectId', [['', t('none')]].concat(store.state.projects.map(function (p) { return [p.id, p.title]; })), v.projectId)),
+      control('projectId', select('projectId', [['', t('none')]].concat(K.projects.list().map(function (p) { return [p.id, p.title]; })), v.projectId)),
       control('label', select('label', M.LABELS.filter(function (l) { return l !== 'mock' || v.label === 'mock'; }).map(function (l) { return [l, t('label.' + l)]; }), v.label)),
       errors,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')),
@@ -190,7 +190,7 @@
   function taskView(id) {
     var task = findTask(id);
     if (!task) return notFound();
-    var project = store.find('projects', task.projectId);
+    var project = K.projects.find(task.projectId);
     function focusBtn(value, key) {
       return h('button', { class: 'btn' + (task.focus === value && value ? ' on' : ''), onclick: function () {
         var res = K.tasks.setFocus(task.id, value);
