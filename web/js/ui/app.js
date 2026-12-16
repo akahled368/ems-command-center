@@ -77,9 +77,9 @@
 
   /* ---------- home ---------- */
   function home() {
-    var s = store.state, today = K.today(), c = M.cockpit(s.tasks, today);
+    var s = store.state, taskItems = K.tasks.list(), today = K.today(), c = M.cockpit(taskItems, today);
     var visible = S.order.filter(function (k) { return !S.collections[k].private && !S.collections[k].hidden; });
-    var hasData = s.tasks.length || visible.some(function (k) { return s[k].length; });
+    var hasData = taskItems.length || visible.some(function (k) { return s[k].length; });
     var out = [h('h1', null, t('home.title')), h('p', { class: 'muted' }, K.bdi(today), ' · ', t('mode'))];
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
@@ -131,7 +131,7 @@
     var filters = { open: M.isOpen, blocked: function (x) { return M.isOpen(x) && !!x.blocker; },
       done: function (x) { return x.status === 'Done'; }, all: function () { return true; } };
     var order = { P1: 0, P2: 1, P3: 2 };
-    var list = store.state.tasks.filter(filters[st.filter]).sort(function (a, b) { return order[a.priority] - order[b.priority]; });
+    var list = K.tasks.list().filter(filters[st.filter]).sort(function (a, b) { return order[a.priority] - order[b.priority]; });
     return [
       h('div', { class: 'block-head' }, h('h1', null, t('tasks.title')), h('a', { class: 'btn primary', href: '#/new' }, t('tasks.new'))),
       h('div', { class: 'chips', role: 'group' }, Object.keys(filters).map(function (k) {
@@ -161,7 +161,7 @@
       var data = task ? { id: task.id } : {};
       new FormData(form).forEach(function (value, key) { data[key] = value; });
       ['nextAction', 'acceptance', 'blocker', 'evidence'].forEach(function (k) { if (task && task[k] === true && !data[k].trim()) data[k] = true; });
-      var res = store.saveTask(data);
+      var res = K.tasks.save(data);
       if (res.errors) { errors.show(res.errors); return; }
       st.flash = t('saved');
       var target = '#/task/' + encodeURIComponent(res.task.id);
@@ -182,7 +182,7 @@
     return form;
   }
 
-  function findTask(id) { return store.find('tasks', id); }
+  function findTask(id) { return K.tasks.find(id); }
   function linkify(value) {
     if (/^https?:\/\/\S+$/.test(value)) return h('a', { href: value, rel: 'noopener noreferrer', target: '_blank' }, K.bdi(value));
     return value;
@@ -193,7 +193,7 @@
     var project = store.find('projects', task.projectId);
     function focusBtn(value, key) {
       return h('button', { class: 'btn' + (task.focus === value && value ? ' on' : ''), onclick: function () {
-        var res = store.setFocus(task.id, value);
+        var res = K.tasks.setFocus(task.id, value);
         if (res.error) { st.flash = t('err.' + res.error); K.render(); }
       } }, t(key));
     }
@@ -214,7 +214,7 @@
   /* ---------- search ---------- */
   function searchDocs() {
     var s = store.state;
-    var docs = s.tasks.map(function (x) {
+    var docs = K.tasks.list().map(function (x) {
       return { kind: 'task', title: x.title, href: '#/task/' + encodeURIComponent(x.id),
         text: [x.system, x.nextAction, x.blocker, x.acceptance, x.evidence].filter(function (v) { return typeof v === 'string'; }).join(' ') };
     });
