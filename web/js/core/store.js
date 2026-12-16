@@ -294,6 +294,25 @@
         var prev, current;
         try { prev = storage.getItem(PREV); current = storage.getItem(KEY); } catch (e) { status = 'unavailable'; return { error: 'storage-unavailable' }; }
         if (!prev) return { error: 'none' };
+
+        /* Validate the complete undo snapshot before it can replace the current saved data. */
+        try {
+          var snapshot = JSON.parse(prev);
+          if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+              (snapshot.schema !== SCHEMA && OLD_SCHEMAS.indexOf(snapshot.schema) < 0) ||
+              !Array.isArray(snapshot.tasks) ||
+              (snapshot.audit !== undefined && !Array.isArray(snapshot.audit))) throw new Error('shape');
+          var candidate = Object.assign(empty(), snapshot, { schema: SCHEMA });
+          COLLS.forEach(function (coll) {
+            if (snapshot[coll] !== undefined && !Array.isArray(snapshot[coll])) throw new Error('collection');
+            if (!Array.isArray(candidate[coll])) candidate[coll] = [];
+            if (candidate[coll].some(function (row) { return !row || typeof row !== 'object' || Array.isArray(row); })) throw new Error('row');
+          });
+          if (integrity(candidate).length) throw new Error('integrity');
+        } catch (e) {
+          return { error: 'storage-corrupt' };
+        }
+
         try {
           storage.setItem(KEY, prev);
           storage.removeItem(PREV);
