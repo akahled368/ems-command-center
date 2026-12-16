@@ -1,5 +1,7 @@
 'use strict';
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert');
 require('../web/js/core/model.js');
 require('../web/js/core/schema.js');
@@ -53,4 +55,13 @@ test('composition root owns storage selection and exposes preference ports', () 
   app.setPreference('ems-lang', 'en');
   assert.strictEqual(app.getPreference('ems-lang'), 'en');
   assert.strictEqual('storage' in app, false);
+});
+
+
+test('presentation modules do not access browser persistence directly', () => {
+  const root = path.join(__dirname, '..');
+  const kit = fs.readFileSync(path.join(root, 'web/js/ui/kit.js'), 'utf8');
+  const appUi = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
+  assert.doesNotMatch(kit, /localStorage|E\.store\.createStore/);
+  assert.doesNotMatch(appUi, /localStorage|K\.storage\b/);
 });
