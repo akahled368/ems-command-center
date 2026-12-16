@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../web/js/core/model.js');
+require('../web/js/core/schema.js');
+require('../web/js/core/store.js');
 require('../web/js/platform/repository.js');
 require('../web/js/platform/application.js');
 require('../web/js/application/tasks.js');
