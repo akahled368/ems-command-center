@@ -31,6 +31,14 @@
       forProject: function (projectId) { return list({ projectId: projectId }); },
       forCourse: function (courseId) { return list({ courseId: courseId }); },
       search: function (query) { return list({ query: query }); },
+      sourcesByDate: function () {
+        return list({ kind: 'Source' }).concat(list({ kind: 'Research' })).slice().sort(function (a, b) {
+          var left = String(a.sourceDate || '');
+          var right = String(b.sourceDate || '');
+          if (left !== right) return right.localeCompare(left);
+          return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+        });
+      },
       sourceQuality: function () {
         var sources = list({ kind: 'Source' }).concat(list({ kind: 'Research' }));
         return {
