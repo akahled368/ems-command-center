@@ -35,7 +35,8 @@
     decisions: { sys: 'os', name: ['القرارات', 'Decisions'], one: ['قرار', 'Decision'], fields: [
       f('title', 't', 'العنوان', 'Title', { req: 1 }), f('system', 's', 'النظام المسؤول', 'Owning system', { opts: SYSTEMS, req: 1 }),
       f('status', 's', 'الحالة', 'Status', { opts: ['Proposed', 'Approved', 'On Hold', 'Rejected'], def: 'Proposed' }),
-      f('date', 'd', 'التاريخ', 'Date'), f('rationale', 'l', 'المبررات', 'Rationale')] },
+      f('date', 'd', 'التاريخ', 'Date'), f('rationale', 'l', 'المبررات', 'Rationale'),
+      f('projectId', 'r', 'المشروع المرتبط', 'Linked project', { to: 'projects' })] },
     courses: { sys: 'aca', name: ['المواد', 'Courses'], one: ['مادة', 'Course'], fields: [
       f('title', 't', 'اسم المادة', 'Course name', { req: 1 }), f('code', 't', 'الكود', 'Code'),
       f('credits', 'n', 'الساعات المعتمدة', 'Credit hours', { min: 0, max: 30 }), f('semester', 't', 'الفصل', 'Semester'),
