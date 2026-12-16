@@ -176,6 +176,25 @@ class HistoricalIngestionDryRunTests(_PackageCase):
         self.assertIn("broken-artifact-reference", codes)
         self.assertIn("mismatched-artifact-source", codes)
 
+    def test_traceable_null_source_date_is_warning_not_missing_provenance(self):
+        source_path = self.package / "sources.json"
+        data = json.loads(source_path.read_text(encoding="utf-8"))
+        data["sources"][0]["source_date"] = None
+        source_path.write_text(json.dumps(data), encoding="utf-8")
+
+        records = self.records()
+        source_id = data["sources"][0]["source_id"]
+        affected_rows = [i + 1 for i, record in enumerate(records) if source_id in record["source_refs"]]
+        self.assertTrue(affected_rows)
+
+        result = inspect_package(self.package)
+        outcomes = self.outcomes(result)
+        for row in affected_rows:
+            self.assertNotIn("missing-provenance", outcomes[row]["issue_codes"])
+            self.assertNotEqual(outcomes[row]["outcome"], "rejected")
+        self.assertIn("source-date-unknown", self.issue_codes(result))
+        self.assertFalse(result["report"]["live_store_modified"])
+
     def test_repeated_source_identifier_is_flagged_without_merging(self):
         source_path = self.package / "sources.json"
         data = json.loads(source_path.read_text(encoding="utf-8"))
