@@ -1,7 +1,7 @@
 /* Offline copy of the app files only; owner data never passes through here.
  * Network first, so an update is not hidden behind an old cache. Bump CACHE when files change. */
-var CACHE = 'ems-shell-v4';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/core/model.js', 'js/core/schema.js', 'js/core/store.js', 'js/platform/repository.js', 'js/platform/application.js', 'js/core/calc.js', 'js/core/i18n.js', 'js/data/systems.js', 'js/data/mock.js', 'js/data/archive-review.js', 'js/ui/kit.js', 'js/ui/records.js', 'js/ui/modules.js', 'js/ui/archive-review.js', 'js/ui/app.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+var CACHE = 'ems-shell-v5';
+var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/core/model.js', 'js/core/schema.js', 'js/core/store.js', 'js/platform/repository.js', 'js/platform/application.js', 'js/application/tasks.js', 'js/core/calc.js', 'js/core/i18n.js', 'js/data/systems.js', 'js/data/mock.js', 'js/data/archive-review.js', 'js/ui/kit.js', 'js/ui/records.js', 'js/ui/modules.js', 'js/ui/archive-review.js', 'js/ui/app.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
