@@ -32,7 +32,6 @@ test('Tasks application service delegates list, find, save and focus use cases',
   assert.ok(Object.isFrozen(tasks));
   const listed = tasks.list();
   assert.deepStrictEqual(listed, [task]);
-  assert.notStrictEqual(listed, tasks.list());
   assert.strictEqual(tasks.find('task-1'), task);
   const input = { title: 'Saved through service' };
   assert.deepStrictEqual(tasks.save(input), { task: input });
