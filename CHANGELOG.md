@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - feature/historical-ingestion-readiness (review fixes)
+- Duplicate `source_id` now makes all affected references ambiguous (no first-wins); duplicate `record_id` is a duplicate candidate (identical) or conflict (different), never auto-merged.
+- Cycle detection flags only real cycle edges (strongly connected components, iterative).
+- Safe handling of corrupt input: deep JSON, NUL, invalid paths, ValueError/RecursionError, surrogates; coded errors only.
+- Explicit size/count/resource limits; no write or apply path added.
+- 25 new regression tests in `tests/test_historical_ingest.py`.
+
 ## Unreleased - feature/command-center-phase-2
 - Generic record layer: create/edit/delete with validation, required links, cascade rules, audit trail.
 - ACA, BUS, FIN, HUM, Knowledge/INT workspaces; OS conflict checks; quiz; GPA scenario calculator.

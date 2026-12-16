@@ -39,7 +39,7 @@ Required: `record_id`, `record_type`, `title`, `system_code`, `subsystem`, `topi
 - Relationships must be explicit objects with `target_record_id` and `relation_type`; optional evidence references must resolve to declared source IDs.
 - A missing target is a blocking broken-reference finding. A relation with no evidence is retained as a proposed relation and requires owner review.
 - Do not infer relationships from text, similarity, matching dates, hierarchy labels or file order.
-- Self-links, duplicate edge declarations, unknown relation types and relationship cycles are reported for review; the tool never repairs them.
+- Self-links, duplicate edge declarations, unknown relation types and relationship cycles are reported for review; the tool never repairs them. Cycle detection uses strongly connected components, so only edges that lie on a real cycle are flagged (A->B, B->C, C->B flags B->C and C->B, not A->B).
 
 ## Duplicate and conflict rules
 
@@ -47,11 +47,17 @@ Required: `record_id`, `record_type`, `title`, `system_code`, `subsystem`, `topi
 - Exact record candidates: equal normalized record-type/title/content signature, regardless of record ID.
 - Similar candidates: normalized titles with strong token overlap or high sequence similarity; only a human can classify the pair.
 - Repeated record IDs with differing content, source date, temporal status or decision status are conflict candidates. Repeated source identifiers (same source type and original identifier) with the same title/date are duplicate candidates; differing title/date are conflicts.
+- Repeated `record_id`: byte-for-byte identical records are a duplicate candidate (`duplicate-record-id` + `exact-record-candidate`); any difference is a conflict (`same-id-content-conflict`). Neither is rejected, merged or dropped, and a relationship pointing at a repeated ID is marked `ambiguous-relationship-target` and not resolved to the first row.
+- Repeated `source_id` in the source manifest: no row is chosen. Every record, relationship evidence entry and artifact that references it is marked `ambiguous-source-reference` (records become `rejected` until the owner fixes the package).
 - Duplicate/conflict results are flags, not destructive outcomes. Every incoming row remains represented in the report. No automatic merge, overwrite or deletion occurs.
 
 ## Report outcomes
 
 The report uses record row numbers and issue codes, not titles/body/source IDs/paths. A row can have multiple flags. `accepted_for_review` means the row passes structural/provenance checks; it is not approval or application import. `rejected` means a blocking format/required-field/reference error. `duplicate_candidate`, `conflicting`, and `unclassified` remain separate review counts and may overlap with accepted-for-review rows. Package-fatal failure prevents any record report beyond safe aggregate diagnostics.
+
+## Resource limits and safe failure
+
+records file 64 MiB, one line 2 MiB, 20,000 record lines, 50,000 sources, 10,000 artifacts, 50,000 package files, 200 relationships per record (200,000 total), JSON depth 32 / 100,000 nodes per record, 250,000 title-similarity comparisons, 100,000 report issues (then `issues_truncated`). Exceeding a package-level limit stops the run with a coded fatal error (for example `too-many-records`); per-record limits reject only that record. Invalid UTF-8, deep or huge JSON, NUL bytes, invalid paths, `ValueError`, `RecursionError` and any unexpected exception end as a short coded message: no traceback, path or record content is printed. The tool has no write, apply or import path; every report states `dry_run_only: true` and `live_store_modified: false`.
 
 ## Sensitive-data limits
 

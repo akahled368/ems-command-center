@@ -25,6 +25,18 @@ MAX_SOURCE_MANIFEST_BYTES = 16 * 1_048_576
 MAX_RECORD_LINE_BYTES = 2 * 1_048_576
 MAX_ARTIFACT_PARSE_BYTES = 16 * 1_048_576
 MAX_SIMILARITY_CANDIDATES = 500
+# Resource limits. Exceeding one stops the dry run with a coded fatal error; nothing is truncated silently.
+MAX_RECORDS_FILE_BYTES = 64 * 1_048_576
+MAX_RECORD_LINES = 20_000
+MAX_SOURCES = 50_000
+MAX_ARTIFACTS = 10_000
+MAX_PACKAGE_FILES = 50_000
+MAX_RELATIONSHIPS_PER_RECORD = 200
+MAX_RELATIONSHIPS_TOTAL = 200_000
+MAX_SIMILARITY_COMPARISONS = 250_000
+MAX_ISSUES = 100_000
+MAX_JSON_DEPTH = 32
+MAX_JSON_NODES = 100_000
 SUPPORTED_EXTENSIONS = {".csv", ".json", ".markdown", ".md", ".txt"}
 RECORD_TYPES = {
     "concept", "task", "project", "decision", "document", "strategy",
@@ -66,13 +78,16 @@ class PackageError(Exception):
 
 
 def _issue(report: dict[str, Any], code: str, severity: str, **where: Any) -> None:
+    if len(report["issues"]) >= MAX_ISSUES:
+        report["issues_truncated"] = True
+        return
     issue = {"code": code, "severity": severity}
     issue.update({key: value for key, value in where.items() if value is not None})
     report["issues"].append(issue)
 
 
 def _safe_path(root: Path, relative: Any) -> Path:
-    if not isinstance(relative, str) or not relative or "\\" in relative:
+    if not isinstance(relative, str) or not relative or "\\" in relative or "\0" in relative or len(relative) > 1024:
         raise PackageError("unsafe-package-path")
     path = PurePosixPath(relative)
     if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
@@ -85,7 +100,7 @@ def _safe_path(root: Path, relative: Any) -> Path:
             raise PackageError("symlink-not-allowed")
     try:
         resolved = current.resolve(strict=True)
-    except OSError as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         raise PackageError("package-file-unavailable") from exc
     if not resolved.is_relative_to(root) or not resolved.is_file():
         raise PackageError("unsafe-package-path")
@@ -100,7 +115,7 @@ def _read_json(path: Path, limit: int, failure_code: str) -> Any:
             return json.load(handle)
     except PackageError:
         raise
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:  # includes UnicodeError, JSONDecodeError
         raise PackageError(failure_code) from exc
 
 
@@ -130,25 +145,49 @@ def _normalize(value: str) -> str:
     return " ".join(text.split())
 
 
+def _walk(value: Any):
+    """Yield (key, item) pairs of a JSON value without recursion; bounded by depth and node count."""
+    stack: list[tuple[Any, int]] = [(value, 0)]
+    nodes = 0
+    while stack:
+        current, depth = stack.pop()
+        nodes += 1
+        if nodes > MAX_JSON_NODES or depth > MAX_JSON_DEPTH:
+            raise ValueError("json-too-large-or-deep")
+        if isinstance(current, dict):
+            for key, item in current.items():
+                yield key, item
+                stack.append((item, depth + 1))
+        elif isinstance(current, list):
+            for item in current:
+                yield None, item
+                stack.append((item, depth + 1))
+
+
 def _content_text(value: Any) -> str:
     if isinstance(value, str):
         return value
-    if isinstance(value, list):
-        return " ".join(_content_text(item) for item in value)
-    if isinstance(value, dict):
-        return " ".join(_content_text(item) for item in value.values())
-    return ""
+    parts = []
+    try:
+        for _key, item in _walk(value):
+            if isinstance(item, str):
+                parts.append(item)
+    except ValueError:
+        return "\0".join(parts)
+    return " ".join(parts)
 
 
 def _sensitive_fields(value: Any) -> bool:
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if SENSITIVE_KEY_PATTERN.fullmatch(str(key)) or _sensitive_fields(item):
-                return True
-    elif isinstance(value, list):
-        return any(_sensitive_fields(item) for item in value)
-    elif isinstance(value, str):
+    if isinstance(value, str):
         return any(pattern.search(value) for pattern in SENSITIVE_VALUE_PATTERNS)
+    try:
+        for key, item in _walk(value):
+            if key is not None and SENSITIVE_KEY_PATTERN.fullmatch(str(key)):
+                return True
+            if isinstance(item, str) and any(pattern.search(item) for pattern in SENSITIVE_VALUE_PATTERNS):
+                return True
+    except ValueError:
+        return True  # too large or deep to inspect: treat as needing review
     return False
 
 
@@ -156,7 +195,7 @@ def _record_signature(record: dict[str, Any]) -> str:
     title = _normalize(record.get("title", "")) if isinstance(record.get("title"), str) else ""
     content = _normalize(_content_text(record.get("content", record.get("body", record.get("text", "")))))
     payload = "\0".join((str(record.get("record_type", "")), title, content))
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return hashlib.sha256(payload.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _record_tokens(title: str) -> set[str]:
@@ -164,17 +203,22 @@ def _record_tokens(title: str) -> set[str]:
 
 
 def _package_files(root: Path, declared: set[str], report: dict[str, Any]) -> None:
-    for file_index, path in enumerate(root.rglob("*"), start=1):
-        relative = path.relative_to(root).as_posix()
-        if path.is_symlink():
-            _issue(report, "symlink-not-allowed", "error", package_file_index=file_index)
-        elif path.is_file() and relative not in declared:
-            _issue(report, "unlisted-package-file", "warning", package_file_index=file_index)
+    try:
+        for file_index, path in enumerate(root.rglob("*"), start=1):
+            if file_index > MAX_PACKAGE_FILES:
+                raise PackageError("too-many-package-files")
+            relative = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                _issue(report, "symlink-not-allowed", "error", package_file_index=file_index)
+            elif path.is_file() and relative not in declared:
+                _issue(report, "unlisted-package-file", "warning", package_file_index=file_index)
+    except (OSError, ValueError) as exc:
+        raise PackageError("package-listing-unavailable") from exc
 
 
 def _validate_source_manifest(
     root: Path, relative: Any, report: dict[str, Any], declared_paths: set[str]
-) -> tuple[list[dict[str, Any]], dict[str, int], set[str]]:
+) -> tuple[list[dict[str, Any]], dict[str, int], set[str], set[str]]:
     source_path = _safe_path(root, relative)
     if isinstance(relative, str):
         declared_paths.add(relative)
@@ -182,9 +226,12 @@ def _validate_source_manifest(
     if not isinstance(data, dict) or not isinstance(data.get("sources"), list):
         raise PackageError("invalid-source-manifest")
 
+    if len(data["sources"]) > MAX_SOURCES:
+        raise PackageError("too-many-sources")
     sources: list[dict[str, Any]] = []
     source_rows: dict[str, int] = {}
     incomplete_ids: set[str] = set()
+    ambiguous_ids: set[str] = set()
     seen: dict[str, int] = {}
     for row_number, source in enumerate(data["sources"], start=1):
         if not isinstance(source, dict):
@@ -200,7 +247,9 @@ def _validate_source_manifest(
             continue
         if source_id in seen:
             _issue(report, "duplicate-source-id", "error", source_row=row_number)
-            _issue(report, "duplicate-source-id", "error", source_row=seen[source_id])
+            if source_id not in ambiguous_ids:
+                _issue(report, "duplicate-source-id", "error", source_row=seen[source_id])
+            ambiguous_ids.add(source_id)  # every reference to it needs review; no row is chosen
             continue
         seen[source_id] = row_number
         source_rows[source_id] = row_number
@@ -225,7 +274,7 @@ def _validate_source_manifest(
             incomplete_ids.add(source_id)
         if _sensitive_fields(source):
             _issue(report, "sensitive-content-review-required", "warning", source_row=row_number)
-    return sources, source_rows, incomplete_ids
+    return sources, source_rows, incomplete_ids, ambiguous_ids
 
 
 def _check_artifact_content(path: Path, extension: str, report: dict[str, Any], index: int) -> None:
@@ -238,13 +287,13 @@ def _check_artifact_content(path: Path, extension: str, report: dict[str, Any], 
             return
         raw = path.read_bytes()
         text = raw.decode("utf-8-sig")
-    except (OSError, UnicodeError):
+    except (OSError, ValueError):
         _issue(report, "artifact-read-or-encoding-error", "error", artifact_index=index)
         return
     if extension == ".json":
         try:
             parsed = json.loads(text)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             _issue(report, "invalid-artifact-json", "error", artifact_index=index)
             return
         if _sensitive_fields(parsed):
@@ -276,9 +325,12 @@ def _validate_artifacts(
     source_rows: dict[str, int],
     report: dict[str, Any],
     declared_paths: set[str],
+    ambiguous_source_ids: set[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     if not isinstance(artifacts, list):
         raise PackageError("invalid-artifact-manifest")
+    if len(artifacts) > MAX_ARTIFACTS:
+        raise PackageError("too-many-artifacts")
     validated: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()
@@ -302,7 +354,9 @@ def _validate_artifacts(
         if not isinstance(expected, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
             _issue(report, "invalid-artifact-checksum", "error", artifact_index=index)
             continue
-        if not isinstance(source_id, str) or source_id not in source_rows:
+        if isinstance(source_id, str) and source_id in ambiguous_source_ids:
+            _issue(report, "ambiguous-source-reference", "error", artifact_index=index)
+        elif not isinstance(source_id, str) or source_id not in source_rows:
             _issue(report, "artifact-source-not-found", "error", artifact_index=index)
         try:
             path = _safe_path(root, relative)
@@ -369,14 +423,16 @@ def _mark_record(entry: dict[str, Any], code: str, report: dict[str, Any], sever
         _issue(report, code, severity, record_row=entry["row"])
     if code in {
         "invalid-jsonl-row", "missing-required-field", "invalid-record-id",
-        "duplicate-record-id", "invalid-title", "missing-provenance",
+        "invalid-title", "missing-provenance",
         "unknown-source-reference", "broken-reference", "invalid-relationship",
+        "ambiguous-source-reference",
     }:
         entry["blocking"] = True
     if code in {
         "unknown-system-code", "missing-classification", "unknown-classification",
         "unknown-record-type", "sensitive-content-review-required", "source-date-unknown",
-        "privacy-review-required",
+        "privacy-review-required", "similarity-scan-limited",
+        "ambiguous-relationship-target", "duplicate-record-id",
     }:
         entry["unclassified"] = True
     if code in {"similar-record-candidate", "exact-record-candidate"}:
@@ -401,10 +457,17 @@ def _validate_records(
     source_rows: dict[str, int],
     incomplete_source_ids: set[str],
     conflicting_source_ids: set[str],
+    ambiguous_source_ids: set[str],
     report: dict[str, Any],
     declared_paths: set[str],
 ) -> tuple[list[dict[str, Any]], dict[str, list[int]]]:
     path = _safe_path(root, relative)
+    try:
+        if path.stat().st_size > MAX_RECORDS_FILE_BYTES:
+            raise PackageError("records-file-too-large")
+    except OSError as exc:
+        raise PackageError("records-file-unavailable") from exc
+    comparisons = 0
     if isinstance(relative, str):
         declared_paths.add(relative)
     entries: list[dict[str, Any]] = []
@@ -412,6 +475,12 @@ def _validate_records(
     seen_signatures: dict[str, int] = {}
     token_rows: dict[str, list[int]] = defaultdict(list)
     pair_seen: set[tuple[int, int, str]] = set()
+
+    def _canonical(record: dict[str, Any]) -> str:
+        try:
+            return json.dumps(record, sort_keys=True, ensure_ascii=True)
+        except (ValueError, TypeError, RecursionError):
+            return repr(id(record))
 
     def pair(
         left_index: int,
@@ -450,6 +519,8 @@ def _validate_records(
                 if not raw:
                     break
                 line_number += 1
+                if line_number > MAX_RECORD_LINES:
+                    raise PackageError("too-many-records")
                 report["records_seen"] += 1
                 if len(raw) > MAX_RECORD_LINE_BYTES:
                     entry = {
@@ -466,7 +537,10 @@ def _validate_records(
                     continue
                 try:
                     data = json.loads(raw.decode("utf-8"))
-                except (UnicodeError, json.JSONDecodeError):
+                    if isinstance(data, (dict, list)):
+                        for _ignored in _walk(data):
+                            pass  # bounded depth and size check
+                except (ValueError, RecursionError):  # bad UTF-8, bad JSON, too deep, too large
                     entry = {
                         "row": line_number, "record": {}, "issue_codes": [],
                         "blocking": True, "duplicate": False, "conflict": False,
@@ -506,22 +580,17 @@ def _validate_records(
                 else:
                     for previous_index in id_rows[identifier]:
                         previous = entries[previous_index]
-                        if _record_signature(previous["record"]) == _record_signature(data):
-                            differs = any(
-                                previous["record"].get(field) != data.get(field)
-                                for field in ("source_date", "temporal_status", "decision_status")
-                            )
-                            pair(
-                                previous_index, len(entries) - 1,
-                                "exact-id-content", differs,
-                            )
+                        if _canonical(previous["record"]) == _canonical(data):
+                            # Same id, identical content: a duplicate candidate. Nothing is merged or dropped.
+                            pair(previous_index, len(entries) - 1, "exact-id-content", False)
                         else:
+                            # Same id, different content: a conflict for the owner to resolve.
                             _mark_record(previous, "same-id-content-conflict", report, "warning")
                             _mark_record(entry, "same-id-content-conflict", report, "warning")
                             pair(previous_index, len(entries) - 1, "same-id-different-content", True, False)
                     id_rows[identifier].append(len(entries) - 1)
                     if len(id_rows[identifier]) > 1:
-                        _mark_record(entry, "duplicate-record-id", report, "error")
+                        _mark_record(entry, "duplicate-record-id", report, "warning")
                 if not isinstance(data.get("title"), str) or not data["title"].strip():
                     _mark_record(entry, "invalid-title", report, "error")
 
@@ -558,7 +627,9 @@ def _validate_records(
                     _mark_record(entry, "missing-provenance", report, "error")
                 else:
                     for source_id in data["source_refs"]:
-                        if not isinstance(source_id, str) or source_id not in source_rows:
+                        if isinstance(source_id, str) and source_id in ambiguous_source_ids:
+                            _mark_record(entry, "ambiguous-source-reference", report, "error")
+                        elif not isinstance(source_id, str) or source_id not in source_rows:
                             _mark_record(entry, "unknown-source-reference", report, "error")
                         elif source_id in incomplete_source_ids:
                             _mark_record(entry, "missing-provenance", report, "error")
@@ -593,11 +664,20 @@ def _validate_records(
                         candidate_list = candidate_list[:MAX_SIMILARITY_CANDIDATES]
                     normalized_title = _normalize(title)
                     for previous_index in candidate_list:
+                        comparisons += 1
+                        if comparisons > MAX_SIMILARITY_COMPARISONS:
+                            _mark_record(entry, "similarity-scan-limited", report, "warning")
+                            break
                         previous_title = _normalize(entries[previous_index]["record"].get("title", ""))
                         previous_tokens = _record_tokens(previous_title)
                         union = tokens | previous_tokens
                         overlap = len(tokens & previous_tokens) / len(union) if union else 0
-                        similarity = SequenceMatcher(None, normalized_title, previous_title).ratio()
+                        matcher = SequenceMatcher(None, normalized_title, previous_title)
+                        # quick bounds first: they never under-estimate, so results are unchanged but far cheaper
+                        similarity = (
+                            matcher.ratio()
+                            if matcher.real_quick_ratio() >= 0.88 and matcher.quick_ratio() >= 0.88 else 0.0
+                        )
                         if overlap >= 0.8 or similarity >= 0.88:
                             previous_record = entries[previous_index]["record"]
                             differs = any(
@@ -619,15 +699,23 @@ def _validate_relationships(
     source_rows: dict[str, int],
     relation_types: set[str],
     report: dict[str, Any],
+    ambiguous_source_ids: set[str] = frozenset(),
 ) -> None:
     identifiers = set(id_rows)
     edge_rows: dict[tuple[str, str, str], dict[str, Any]] = {}
-    adjacency: dict[str, list[str]] = defaultdict(list)
-    edge_entries: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    edges: list[tuple[str, str, dict[str, Any]]] = []  # (from id, to id, owning record entry)
+    total_relationships = 0
     for entry in entries:
         relationships = entry["record"].get("relationships")
         if not isinstance(relationships, list):
             continue
+        if len(relationships) > MAX_RELATIONSHIPS_PER_RECORD:
+            _mark_record(entry, "too-many-relationships", report, "error")
+            entry["blocking"] = True
+            continue
+        total_relationships += len(relationships)
+        if total_relationships > MAX_RELATIONSHIPS_TOTAL:
+            raise PackageError("too-many-relationships")
         for relation in relationships:
             if not isinstance(relation, dict):
                 _mark_record(entry, "invalid-relationship", report, "error")
@@ -645,16 +733,22 @@ def _validate_relationships(
                 edge_rows[edge_key] = entry
             if edge_key[0] == target:
                 _mark_record(entry, "self-relationship", report, "warning")
-            adjacency[edge_key[0]].append(target)
-            edge_entries[edge_key[0]].append(entry)
+            edges.append((edge_key[0], target, entry))
             target_indices = id_rows.get(target, [])
+            ambiguous_target = len(target_indices) > 1
             if target not in identifiers:
                 _mark_record(entry, "broken-reference", report, "error")
+            elif ambiguous_target:
+                _mark_record(entry, "ambiguous-relationship-target", report, "warning")
             if relation_type not in relation_types:
                 _mark_record(entry, "unknown-relation-type", report, "warning")
             evidence = relation.get("evidence_source_refs", [])
+            if isinstance(evidence, list) and any(
+                isinstance(source_id, str) and source_id in ambiguous_source_ids for source_id in evidence
+            ):
+                _mark_record(entry, "ambiguous-source-reference", report, "error")
             if not isinstance(evidence, list) or any(
-                not isinstance(source_id, str) or source_id not in source_rows
+                not isinstance(source_id, str) or (source_id not in source_rows and source_id not in ambiguous_source_ids)
                 for source_id in evidence
             ):
                 _mark_record(entry, "unknown-source-reference", report, "error")
@@ -662,35 +756,74 @@ def _validate_relationships(
                 _mark_record(entry, "relationship-evidence-missing", report, "warning")
             report["relationships"].append({
                 "from_record_row": entry["row"],
-                "to_record_row": entries[target_indices[0]]["row"] if target_indices else None,
-                "resolved": bool(target_indices),
-                "has_evidence": bool(evidence) and all(source_id in source_rows for source_id in evidence),
+                "to_record_row": entries[target_indices[0]]["row"] if len(target_indices) == 1 else None,
+                "resolved": len(target_indices) == 1,
+                "ambiguous": ambiguous_target,
+                "has_evidence": isinstance(evidence, list) and bool(evidence) and all(
+                    isinstance(source_id, str) and source_id in source_rows and source_id not in ambiguous_source_ids
+                    for source_id in evidence
+                ),
             })
-    colors: dict[str, int] = {}
-    for start in adjacency:
-        if colors.get(start, 0):
+    _mark_cycle_edges(edges, report)
+
+
+def _mark_cycle_edges(edges: list[tuple[str, str, dict[str, Any]]], report: dict[str, Any]) -> None:
+    """Mark only edges that lie on a real cycle (both ends in one strongly connected component).
+
+    An edge that merely leads into a cycle (A->B when only B<->C loop) is not a cycle edge."""
+    adjacency: dict[str, list[str]] = defaultdict(list)
+    for source, target, _entry in edges:
+        adjacency[source].append(target)
+        adjacency.setdefault(target, [])
+    index_of: dict[str, int] = {}
+    low: dict[str, int] = {}
+    on_stack: set[str] = set()
+    component: dict[str, int] = {}
+    component_size: dict[int, int] = defaultdict(int)
+    tarjan_stack: list[str] = []
+    counter = 0
+    next_component = 0
+    for root in list(adjacency):
+        if root in index_of:
             continue
-        stack: list[tuple[str, int]] = [(start, 0)]
-        colors[start] = 1
-        path: list[str] = [start]
-        while stack:
-            node, child_index = stack[-1]
-            children = adjacency.get(node, [])
-            if child_index >= len(children):
-                colors[node] = 2
-                stack.pop()
-                path.pop()
+        work: list[tuple[str, int]] = [(root, 0)]
+        while work:
+            node, child_pos = work.pop()
+            if child_pos == 0:
+                index_of[node] = low[node] = counter
+                counter += 1
+                tarjan_stack.append(node)
+                on_stack.add(node)
+            children = adjacency[node]
+            descended = False
+            while child_pos < len(children):
+                child = children[child_pos]
+                child_pos += 1
+                if child not in index_of:
+                    work.append((node, child_pos))
+                    work.append((child, 0))
+                    descended = True
+                    break
+                if child in on_stack:
+                    low[node] = min(low[node], index_of[child])
+            if descended:
                 continue
-            child = children[child_index]
-            stack[-1] = (node, child_index + 1)
-            if colors.get(child, 0) == 1:
-                for cycle_node in path:
-                    for cycle_entry in edge_entries.get(cycle_node, []):
-                        _mark_record(cycle_entry, "relationship-cycle", report, "warning")
-            elif colors.get(child, 0) == 0:
-                colors[child] = 1
-                stack.append((child, 0))
-                path.append(child)
+            if low[node] == index_of[node]:
+                while True:
+                    member = tarjan_stack.pop()
+                    on_stack.discard(member)
+                    component[member] = next_component
+                    component_size[next_component] += 1
+                    if member == node:
+                        break
+                next_component += 1
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[node])
+    for source, target, entry in edges:
+        same = component[source] == component[target]
+        if same and (source == target or component_size[component[source]] > 1):
+            _mark_record(entry, "relationship-cycle", report, "warning")
 
 
 def _mark_source_identifier_conflicts(
@@ -756,13 +889,35 @@ def _finish_records(entries: list[dict[str, Any]], report: dict[str, Any]) -> No
 
 
 def inspect_package(package_dir: str | Path) -> dict[str, Any]:
-    """Read, validate and report on a package. This function performs no writes."""
+    """Read, validate and report on a package. This function performs no writes.
+
+    Any failure surfaces as PackageError with a short code; raw exception text, paths and
+    record content are never carried into the error."""
+    try:
+        return _inspect_package(package_dir)
+    except PackageError:
+        raise
+    except RecursionError as exc:
+        raise PackageError("package-too-deeply-nested") from None
+    except MemoryError:
+        raise PackageError("resource-limit-exceeded") from None
+    except (ValueError, TypeError):
+        raise PackageError("invalid-package-input") from None
+    except OSError:
+        raise PackageError("package-io-error") from None
+    except Exception:  # noqa: BLE001 - last resort: never leak a traceback or content
+        raise PackageError("unexpected-internal-error") from None
+
+
+def _inspect_package(package_dir: str | Path) -> dict[str, Any]:
+    if isinstance(package_dir, str) and "\0" in package_dir:
+        raise PackageError("package-directory-unavailable")
     root_input = Path(package_dir)
     try:
         if root_input.is_symlink() or not root_input.is_dir():
             raise PackageError("package-directory-required")
         root = root_input.resolve(strict=True)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         raise PackageError("package-directory-unavailable") from exc
 
     report: dict[str, Any] = {
@@ -816,22 +971,23 @@ def inspect_package(package_dir: str | Path) -> dict[str, Any]:
     declared_paths = {"manifest.json"}
     declared_paths.add(manifest["records"])
 
-    sources, source_rows, incomplete_source_ids = _validate_source_manifest(
+    sources, source_rows, incomplete_source_ids, ambiguous_source_ids = _validate_source_manifest(
         root, manifest.get("sources"), report, declared_paths
     )
     conflicting_source_ids = _mark_source_identifier_conflicts(sources, report)
     report["artifacts"] = _validate_artifacts(
-        root, manifest.get("artifacts"), source_rows, report, declared_paths
+        root, manifest.get("artifacts"), source_rows, report, declared_paths, ambiguous_source_ids
     )
     _validate_source_artifact_references(sources, report["artifacts"], report)
     entries, id_rows = _validate_records(
         root, manifest.get("records"), catalog["system_codes"],
         set(manifest["relationship_types"]), source_rows, incomplete_source_ids,
-        conflicting_source_ids,
+        conflicting_source_ids, ambiguous_source_ids,
         report, declared_paths,
     )
     _validate_relationships(
-        entries, id_rows, source_rows, set(manifest["relationship_types"]), report
+        entries, id_rows, source_rows, set(manifest["relationship_types"]), report,
+        ambiguous_source_ids,
     )
     _package_files(root, declared_paths, report)
     _finish_records(entries, report)
@@ -933,11 +1089,15 @@ def main(argv: list[str] | None = None) -> int:
             + f"Fatal issue: {exc.code}\n"
         )
         return 2
-    output = (
-        json.dumps(redacted_report(result), ensure_ascii=False, indent=2)
-        if args.json else render_report(result)
-    )
-    sys.stdout.write(output + "\n")
+    try:
+        output = (
+            json.dumps(redacted_report(result), ensure_ascii=True, indent=2)
+            if args.json else render_report(result)
+        )
+        sys.stdout.write(output.encode("ascii", "backslashreplace").decode("ascii") + "\n")
+    except Exception:  # noqa: BLE001 - never leak a traceback
+        sys.stdout.write("EMS historical package dry-run failed (no import; no application data modified)\nFatal issue: report-output-error\n")
+        return 2
     return 0
 
 

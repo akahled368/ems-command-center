@@ -19,7 +19,7 @@ from tools.historical_ingest.dry_run import (
 FIXTURE = Path(__file__).parent / "fixtures" / "historical_package_synthetic"
 
 
-class HistoricalIngestionDryRunTests(unittest.TestCase):
+class _PackageCase(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.package = Path(self.temp_dir.name) / "package"
@@ -50,6 +50,9 @@ class HistoricalIngestionDryRunTests(unittest.TestCase):
     def issue_codes(self, result):
         return {issue["code"] for issue in result["report"]["issues"]}
 
+
+
+class HistoricalIngestionDryRunTests(_PackageCase):
     def test_synthetic_fixture_reports_duplicates_conflicts_and_relationships(self):
         result = inspect_package(self.package)
         report = result["report"]
@@ -215,6 +218,313 @@ class HistoricalIngestionDryRunTests(unittest.TestCase):
             exit_code = main([str(self.package), "--json"])
         self.assertEqual(exit_code, 2)
         self.assertIn('"fatal_error": "manifest-path-collision"', output.getvalue())
+
+
+class HistoricalIngestionHardeningTests(_PackageCase):
+    """Regression tests for review defects on PR #3 (inherits the fixture helpers)."""
+
+    def outcomes(self, result):
+        return {o["row"]: o for o in result["report"]["record_outcomes"]}
+
+    def rel(self, rec, target):
+        rec["relationships"] = rec.get("relationships", []) + [
+            {"target_record_id": target, "relation_type": "supports", "evidence_source_refs": ["SYN-SOURCE-1"]}]
+
+    def test_duplicate_source_id_makes_every_reference_ambiguous_not_first_wins(self):
+        sp = self.package / "sources.json"
+        data = json.loads(sp.read_text(encoding="utf-8"))
+        clone = dict(data["sources"][0]); clone["original_title"] = "Different"
+        data["sources"].append(clone)
+        sp.write_text(json.dumps(data), encoding="utf-8")
+        dup = data["sources"][0]["source_id"]
+        records = self.records()
+        affected = [i for i, r in enumerate(records) if dup in r["source_refs"]]
+        self.assertTrue(affected)
+        result = inspect_package(self.package)
+        out = self.outcomes(result)
+        for i in affected:
+            o = out[i + 1]
+            self.assertIn("ambiguous-source-reference", o["issue_codes"])
+            self.assertEqual(o["outcome"], "rejected")
+        unaffected = [i for i, r in enumerate(records) if dup not in r["source_refs"]]
+        for i in unaffected:
+            self.assertNotIn("ambiguous-source-reference", out[i + 1]["issue_codes"])
+        self.assertIn("duplicate-source-id", self.issue_codes(result))
+
+    def test_duplicate_source_id_makes_relationship_evidence_and_artifacts_ambiguous(self):
+        sp = self.package / "sources.json"
+        data = json.loads(sp.read_text(encoding="utf-8"))
+        data["sources"].append(dict(data["sources"][0]))
+        sp.write_text(json.dumps(data), encoding="utf-8")
+        records = self.records()
+        records[2]["relationships"] = [{"target_record_id": records[3]["record_id"], "relation_type": "supports",
+                                        "evidence_source_refs": [data["sources"][0]["source_id"]]}]
+        self.write_records(records)
+        result = inspect_package(self.package)
+        self.assertIn("ambiguous-source-reference", self.outcomes(result)[3]["issue_codes"])
+        self.assertFalse(result["report"]["relationships"][0]["has_evidence"])
+        artifact_issue = [i for i in result["report"]["issues"] if i["code"] == "ambiguous-source-reference" and "artifact_index" in i]
+        self.assertTrue(artifact_issue)
+
+    def _cycle_codes(self, edges):
+        records = self.records()
+        ids = {"A": records[0], "B": records[1], "C": records[2]}
+        for r in records:
+            r["relationships"] = []
+        for a, b in edges:
+            self.rel(ids[a], ids[b]["record_id"])
+        self.write_records(records)
+        out = self.outcomes(inspect_package(self.package))
+        return {name: "relationship-cycle" in out[i + 1]["issue_codes"] for i, name in enumerate("ABC")}
+
+    def test_cycle_marks_only_real_cycle_edges(self):
+        # A->B, B->C, C->B : only B and C own cycle edges; A only leads into the cycle.
+        self.assertEqual(self._cycle_codes([("A", "B"), ("B", "C"), ("C", "B")]), {"A": False, "B": True, "C": True})
+
+    def test_acyclic_chain_has_no_cycle(self):
+        self.assertEqual(self._cycle_codes([("A", "B"), ("B", "C")]), {"A": False, "B": False, "C": False})
+
+    def test_full_triangle_and_self_loop_are_cycles(self):
+        self.assertEqual(self._cycle_codes([("A", "B"), ("B", "C"), ("C", "A")]), {"A": True, "B": True, "C": True})
+        self.assertEqual(self._cycle_codes([("A", "A")]), {"A": True, "B": False, "C": False})
+
+    def test_long_chain_cycle_detection_does_not_recurse(self):
+        records = self.records()
+        base = records[2]
+        n = 3000
+        rows = []
+        for i in range(n):
+            r = json.loads(json.dumps(base))
+            r["record_id"] = f"CHAIN-{i}"; r["title"] = f"zz{i}alpha"
+            r["relationships"] = [{"target_record_id": f"CHAIN-{(i + 1) % n}", "relation_type": "supports",
+                                   "evidence_source_refs": ["SYN-SOURCE-1"]}]
+            rows.append(r)
+        self.write_records(rows)
+        result = inspect_package(self.package)
+        self.assertIn("relationship-cycle", result["report"]["record_outcomes"][0]["issue_codes"])
+
+    def test_same_id_identical_content_is_duplicate_candidate_not_rejected_or_merged(self):
+        records = self.records()
+        records.append(json.loads(json.dumps(records[2])))
+        self.write_records(records)
+        result = inspect_package(self.package)
+        out = self.outcomes(result)
+        for row in (3, 5):
+            self.assertEqual(out[row]["outcome"], "duplicate_candidate", out[row])
+        self.assertEqual(len(result["records"]), 5)  # nothing merged or dropped
+        self.assertFalse(result["report"]["live_store_modified"])
+
+    def test_same_id_different_content_is_conflict(self):
+        records = self.records()
+        other = json.loads(json.dumps(records[2])); other["title"] = "A totally different title"
+        records.append(other)
+        self.write_records(records)
+        out = self.outcomes(inspect_package(self.package))
+        for row in (3, 5):
+            self.assertEqual(out[row]["outcome"], "conflicting", out[row])
+            self.assertIn("same-id-content-conflict", out[row]["issue_codes"])
+
+    def test_relationship_to_ambiguous_record_id_is_not_resolved_to_first(self):
+        records = self.records()
+        records.append(json.loads(json.dumps(records[2])))
+        records[0]["relationships"] = [{"target_record_id": records[2]["record_id"], "relation_type": "supports",
+                                        "evidence_source_refs": ["SYN-SOURCE-1"]}]
+        self.write_records(records)
+        result = inspect_package(self.package)
+        rel = result["report"]["relationships"][0]
+        self.assertFalse(rel["resolved"]); self.assertTrue(rel["ambiguous"]); self.assertIsNone(rel["to_record_row"])
+        self.assertIn("ambiguous-relationship-target", self.outcomes(result)[1]["issue_codes"])
+
+    def _assert_safe_failure(self, fn_or_args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(fn_or_args)
+        text = out.getvalue()
+        self.assertEqual(code, 2)
+        self.assertNotIn("Traceback", text)
+        self.assertNotIn(str(self.package), text)
+        return text
+
+    def test_deeply_nested_record_is_rejected_row_not_crash(self):
+        deep = "[" * 5000 + "]" * 5000
+        (self.package / "records.jsonl").write_text(
+            '{"record_id":"X","title":"t","content":' + deep + "}\n", encoding="utf-8")
+        result = inspect_package(self.package)
+        self.assertEqual(result["report"]["record_outcomes"][0]["outcome"], "rejected")
+        self.assertIn("invalid-jsonl-row", result["report"]["record_outcomes"][0]["issue_codes"])
+
+    def test_moderately_deep_record_is_rejected_by_depth_limit(self):
+        deep = "[" * 100 + "]" * 100
+        (self.package / "records.jsonl").write_text('{"record_id":"X","content":' + deep + "}\n", encoding="utf-8")
+        result = inspect_package(self.package)
+        self.assertEqual(result["report"]["record_outcomes"][0]["outcome"], "rejected")
+
+    def test_deep_manifest_json_is_safe_fatal(self):
+        (self.package / "manifest.json").write_text("[" * 100000, encoding="utf-8")
+        with self.assertRaises(PackageError) as ctx:
+            inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "invalid-manifest")
+        text = self._assert_safe_failure([str(self.package)])
+        self.assertIn("invalid-manifest", text)
+
+    def test_deep_source_manifest_and_artifact_are_safe(self):
+        (self.package / "sources.json").write_text('{"sources":' + "[" * 100000 + "}", encoding="utf-8")
+        with self.assertRaises(PackageError) as ctx:
+            inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "invalid-source-manifest")
+
+    def test_deep_json_artifact_is_reported_not_crash(self):
+        art = self.package / "artifacts" / "sample.json"
+        art.write_text("[" * 100000, encoding="utf-8")
+        manifest = self.manifest()
+        for a in manifest["artifacts"]:
+            if a["path"].endswith("sample.json"):
+                a["sha256"] = hashlib.sha256(art.read_bytes()).hexdigest()
+        self.write_manifest(manifest)
+        result = inspect_package(self.package)
+        self.assertIn("invalid-artifact-json", self.issue_codes(result))
+
+    def test_nul_and_invalid_paths_are_coded_errors(self):
+        for bad in ("a\0b", "", "/abs", "..", "x" * 5000, 5, None):
+            manifest = self.manifest()
+            manifest["artifacts"][0]["path"] = bad
+            self.write_manifest(manifest)
+            result = inspect_package(self.package)
+            codes = self.issue_codes(result)
+            self.assertTrue({"unsafe-package-path", "invalid-or-duplicate-artifact-path"} & codes, (bad, codes))
+        manifest = self.manifest(); manifest["records"] = "rec\0.jsonl"; self.write_manifest(manifest)
+        with self.assertRaises(PackageError) as ctx:
+            inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "unsafe-package-path")
+        with self.assertRaises(PackageError) as ctx:
+            inspect_package("pack\0age")
+        self.assertEqual(ctx.exception.code, "package-directory-unavailable")
+
+    def test_nonexistent_and_file_package_paths_are_coded(self):
+        for bad in (self.package / "nope", self.package / "manifest.json"):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(bad)
+            self.assertTrue(ctx.exception.code.startswith("package-directory"))
+
+    def test_invalid_utf8_surrogates_and_huge_numbers_do_not_crash(self):
+        lines = [
+            b'{"record_id":"R1","title":"\xff\xfe bad bytes"}\n',
+            '{"record_id":"R2","title":"lone \\ud800 surrogate","content":"\\udfff"}\n'.encode(),
+            b'{"record_id":"R3","title":"big","n":' + b"9" * 6000 + b"}\n",
+            b"\x00\x00\n",
+        ]
+        (self.package / "records.jsonl").write_bytes(b"".join(lines))
+        result = inspect_package(self.package)
+        self.assertEqual(result["report"]["records_seen"], 4)
+        text = json.dumps(redacted_report(result))
+        self.assertNotIn("surrogate", text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main([str(self.package), "--json"]), 0)
+        self.assertNotIn("Traceback", out.getvalue())
+
+    def test_unexpected_exception_is_masked_without_traceback_or_path(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        with mock.patch.object(dr, "_validate_records", side_effect=RuntimeError("SECRET-CONTENT /private/path")):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+            self.assertEqual(ctx.exception.code, "unexpected-internal-error")
+            self.assertNotIn("SECRET", str(ctx.exception))
+            text = self._assert_safe_failure([str(self.package)])
+            self.assertNotIn("SECRET", text)
+            self.assertIn("unexpected-internal-error", text)
+
+    def test_recursion_and_value_errors_are_masked(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        for exc, code in ((RecursionError("x"), "package-too-deeply-nested"), (ValueError("embedded null byte"), "invalid-package-input"),
+                          (MemoryError(), "resource-limit-exceeded")):
+            with mock.patch.object(dr, "_validate_records", side_effect=exc):
+                with self.assertRaises(PackageError) as ctx:
+                    inspect_package(self.package)
+                self.assertEqual(ctx.exception.code, code)
+
+    def test_records_file_size_limit(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        with mock.patch.object(dr, "MAX_RECORDS_FILE_BYTES", 100):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "records-file-too-large")
+
+    def test_record_count_limit(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        with mock.patch.object(dr, "MAX_RECORD_LINES", 2):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "too-many-records")
+
+    def test_per_record_relationship_limit_rejects_record_only(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        records = self.records()
+        records[0]["relationships"] = [{"target_record_id": records[1]["record_id"], "relation_type": "supports",
+                                        "evidence_source_refs": ["SYN-SOURCE-1"]}] * 5
+        self.write_records(records)
+        with mock.patch.object(dr, "MAX_RELATIONSHIPS_PER_RECORD", 3):
+            result = inspect_package(self.package)
+        self.assertEqual(self.outcomes(result)[1]["outcome"], "rejected")
+        self.assertIn("too-many-relationships", self.outcomes(result)[1]["issue_codes"])
+
+    def test_source_artifact_and_issue_limits(self):
+        from unittest import mock
+        import tools.historical_ingest.dry_run as dr
+        with mock.patch.object(dr, "MAX_SOURCES", 1):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "too-many-sources")
+        with mock.patch.object(dr, "MAX_ARTIFACTS", 1):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "too-many-artifacts")
+        with mock.patch.object(dr, "MAX_ISSUES", 2):
+            result = inspect_package(self.package)
+        self.assertEqual(len(result["report"]["issues"]), 2)
+        self.assertTrue(result["report"]["issues_truncated"])
+        with mock.patch.object(dr, "MAX_PACKAGE_FILES", 1):
+            with self.assertRaises(PackageError) as ctx:
+                inspect_package(self.package)
+        self.assertEqual(ctx.exception.code, "too-many-package-files")
+
+    def test_many_similar_titles_stay_within_resource_budget(self):
+        import time
+        records = self.records()
+        rows = []
+        for i in range(3000):
+            r = json.loads(json.dumps(records[2])); r["record_id"] = f"SIM-{i}"; r["title"] = f"Chain node {i} unique{i}"
+            rows.append(r)
+        self.write_records(rows)
+        start = time.time()
+        result = inspect_package(self.package)
+        self.assertLess(time.time() - start, 12)
+        self.assertEqual(result["report"]["records_seen"], 3000)
+
+    def test_dry_run_proves_no_write_and_has_no_apply_path(self):
+        import hashlib as h
+        def tree():
+            return {str(p.relative_to(self.package)): h.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(self.package.rglob("*")) if p.is_file()}
+        before = tree()
+        result = inspect_package(self.package)
+        self.assertEqual(tree(), before)
+        self.assertIs(result["report"]["live_store_modified"], False)
+        self.assertIs(result["report"]["dry_run_only"], True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main([str(self.package), "--json"])
+        self.assertIs(json.loads(out.getvalue())["live_store_modified"], False)
+        import tools.historical_ingest.dry_run as dr
+        self.assertFalse([n for n in dir(dr) if n.lower() in ("apply", "import_package", "write_store", "commit")])
+        src = Path(dr.__file__).read_text(encoding="utf-8")
+        for forbidden in ("open(\"w", ".write_text(", ".write_bytes(", "os.remove", "shutil", "unlink(", "mkdir("):
+            self.assertNotIn(forbidden, src)
 
 
 if __name__ == "__main__":
