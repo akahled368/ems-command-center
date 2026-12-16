@@ -8,8 +8,9 @@
   var lang = 'ar';
   try { lang = root.localStorage.getItem('ems-lang') === 'en' ? 'en' : 'ar'; } catch (e) { /* default */ }
 
+  var application = E.application.create({ storage: storage });
   var K = E.ui = {
-    storage: storage, store: E.store.createStore(storage),
+    storage: storage, store: application.repository,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
