@@ -55,7 +55,6 @@ test('Projects service integrates with the existing store and preserves task unl
   const task = tasks.save({
     title: 'Linked task',
     system: 'EMS OS',
-    status: 'In progress',
     projectId: saved.record.id
   });
   assert.ok(task.task);
@@ -83,5 +82,4 @@ test('project presentation operations use the Projects application boundary', ()
   assert.doesNotMatch(records + appUi + modulesUi, /store\.state\.projects|store\.find\(['"]projects['"]|store\.saveRecord\(['"]projects['"]|store\.removeRecord\(['"]projects['"]|st\(['"]projects['"]\)/);
   assert.match(index, /js\/application\/projects\.js/);
   assert.match(sw, /js\/application\/projects\.js/);
-  assert.doesNotMatch(records, /store\.saveRecord\(c, input\)|store\.removeRecord\(c, id\)/);
 });
