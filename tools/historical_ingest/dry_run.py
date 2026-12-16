@@ -270,7 +270,10 @@ def _validate_source_manifest(
             incomplete_ids.add(source_id)
         if not isinstance(source.get("original_title"), str) or not source["original_title"].strip():
             incomplete_ids.add(source_id)
-        if source.get("source_date") is None or not _valid_date(source.get("source_date")):
+        # A null source_date is an explicit unknown, not missing provenance.
+        # The source remains traceable through source_type, original_identifier and original_title.
+        # Keep the warning emitted above, but do not reject every record that references it.
+        if source.get("source_date") is not None and not _valid_date(source.get("source_date")):
             incomplete_ids.add(source_id)
         if _sensitive_fields(source):
             _issue(report, "sensitive-content-review-required", "warning", source_row=row_number)
