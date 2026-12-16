@@ -69,3 +69,24 @@ test('failed reset preserves in-memory data, saved data, undo data and listeners
   assert.strictEqual(memory.getItem(E.store.PREV), beforeUndo);
   assert.strictEqual(notifications, 0);
 });
+
+test('undo rejects records with invalid required fields or field types even when JSON shape is valid', () => {
+  const storage = E.store.memoryStorage();
+  const store = mk(storage);
+  const saved = store.saveRecord('courses', { title: 'Keep current course' });
+  assert.ok(saved.record);
+  const currentRaw = storage.getItem(E.store.KEY);
+  const currentState = JSON.stringify(store.state);
+  const malformed = JSON.parse(store.exportBackup());
+  malformed.courses = [{ ...store.state.courses[0], title: '' }];
+  storage.setItem(E.store.PREV, JSON.stringify(malformed));
+  assert.deepStrictEqual(store.undoImport(), { error: 'storage-corrupt' });
+  assert.strictEqual(storage.getItem(E.store.KEY), currentRaw);
+  assert.strictEqual(JSON.stringify(store.state), currentState);
+
+  malformed.courses = [{ ...store.state.courses[0], credits: 'not-a-number' }];
+  storage.setItem(E.store.PREV, JSON.stringify(malformed));
+  assert.deepStrictEqual(store.undoImport(), { error: 'storage-corrupt' });
+  assert.strictEqual(storage.getItem(E.store.KEY), currentRaw);
+  assert.strictEqual(JSON.stringify(store.state), currentState);
+});
