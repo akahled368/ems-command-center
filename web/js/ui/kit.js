@@ -4,10 +4,11 @@
   var E = root.EMS, M = E.model, S = E.schema, doc = root.document;
 
   var application = E.application.create();
+  var tasks = E.application.createTasks(application.repository);
   var lang = application.getPreference('ems-lang') === 'en' ? 'en' : 'ar';
 
   var K = E.ui = {
-    storageVolatile: application.storageVolatile, store: application.repository,
+    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
