@@ -41,8 +41,9 @@
           if (parts.length !== 4 || !parts[0] || parts.slice(1).some(function (x) { return x === '' || !isFinite(Number(x)); })) {
             out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'Invalid repeat row. Use: course code, credits, old grade points, new grade points.' : 'سطر الإعادة غير صحيح. استخدم: كود المادة، الساعات، نقاط الدرجة القديمة، نقاط الدرجة الجديدة.'; return;
           }
-          if (seen[parts[0]]) { out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'A course appears more than once in the repeat list.' : 'المادة مكررة في قائمة الإعادات.'; return; }
-          seen[parts[0]] = true;
+          var courseKey = parts[0].toLocaleLowerCase();
+          if (seen[courseKey]) { out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'A course appears more than once in the repeat list.' : 'المادة مكررة في قائمة الإعادات.'; return; }
+          seen[courseKey] = true;
           replacements.push({ courseId: parts[0], credits: Number(parts[1]), oldGradePoints: Number(parts[2]), newGradePoints: Number(parts[3]) });
         }
       }
