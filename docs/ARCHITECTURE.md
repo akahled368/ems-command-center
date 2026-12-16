@@ -101,3 +101,14 @@ The third application-level bounded context introduces explicit decision operati
 - The existing status vocabulary, storage key, schema version, backup/import envelope and persistence adapter remain unchanged.
 
 This is an application-level workflow boundary, not multi-user approvals, identity-backed signatures, or an immutable compliance ledger. The audit trail remains local to the existing browser store. Automated browser/iPhone E2E and physical-device Safari verification are separate outstanding checks.
+
+
+## Knowledge & Research bounded context — Stage 6 (2026-12-16)
+
+The existing `notes` collection is now accessed through `web/js/application/knowledge.js`; no new persisted collection or schema version was introduced.
+
+- `K.knowledge` provides list, find, save, remove, filter by kind/tag/project/course, text search, and source-quality checks.
+- The Knowledge and INT specialist views, generic note CRUD, project/course linked-note sections, and global-search note indexing use the Knowledge service rather than reading `store.state.notes` directly.
+- The service only exposes the existing public `notes` collection. Existing HUM private collections remain excluded from global search by the existing privacy filter.
+- Existing note fields, IDs, timestamps, storage key, schema version, backup/import envelope, and audit behavior are unchanged.
+- The service is a local knowledge-record boundary; it does not fetch or verify external sources and does not synchronize with Notion.
