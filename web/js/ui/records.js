@@ -131,7 +131,7 @@
   };
 
   K.historyBlock = function (c, id) {
-    var items = store.state.audit.filter(function (a) { return a.id === id && a.coll === c; }).slice().reverse();
+    var items = K.recovery.history({ coll: c, id: id });
     return K.section(t('history'), items.length ? h('ul', { class: 'plain muted small' }, items.map(function (a) {
       return h('li', null, K.bdi(a.at.slice(0, 16).replace('T', ' ')), ' · ', K.bdi(a.action),
         a.fields && a.fields.length ? ' · ' + a.fields.map(function (f) { return E.i18n.strings['f.' + f.field] ? t('f.' + f.field) : f.field; }).join('، ') : '');
