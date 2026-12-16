@@ -188,7 +188,7 @@ class HistoricalIngestionDryRunTests(_PackageCase):
         self.assertTrue(affected_rows)
 
         result = inspect_package(self.package)
-        outcomes = self.outcomes(result)
+        outcomes = {item["row"]: item for item in result["report"]["record_outcomes"]}
         for row in affected_rows:
             self.assertNotIn("missing-provenance", outcomes[row]["issue_codes"])
             self.assertNotEqual(outcomes[row]["outcome"], "rejected")
