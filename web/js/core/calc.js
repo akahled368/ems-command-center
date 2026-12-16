@@ -20,6 +20,37 @@
     return { gpa: credits ? round(sum(graded, function (c) { return c.credits * c.gradePoints; }) / credits, 3) : null,
       credits: credits, courses: graded.length, ungraded: courses.length - graded.length };
   }
+  /* GPA scenario with grade replacement. Repeated-course credits stay in the denominator;
+     only the quality-point difference (new minus old grade) is applied. */
+  function requiredAverageWithReplacement(curGpa, curCredits, replacements, newCredits, target, scaleMax) {
+    if (!isFinite(curGpa) || !(curGpa >= 0) || !(curCredits > 0) || !(newCredits >= 0) ||
+        !isFinite(target) || !(scaleMax > 0) || target < 0 || target > scaleMax || curGpa > scaleMax ||
+        !Array.isArray(replacements)) return { error: 'bad-input' };
+    var seen = {}, replacementCredits = 0, adjustment = 0;
+    for (var i = 0; i < replacements.length; i++) {
+      var r = replacements[i] || {}, credits = Number(r.credits), oldPoints = Number(r.oldGradePoints), newPoints = Number(r.newGradePoints);
+      if (!(credits > 0) || !isFinite(credits) || !isFinite(oldPoints) || !isFinite(newPoints) ||
+          oldPoints < 0 || newPoints < 0 || oldPoints > scaleMax || newPoints > scaleMax) return { error: 'bad-replacement' };
+      var key = String(r.courseId || '').trim();
+      if (key && seen[key]) return { error: 'duplicate-replacement' };
+      if (key) seen[key] = true;
+      replacementCredits += credits;
+      adjustment += credits * (newPoints - oldPoints);
+    }
+    if (replacementCredits > curCredits + 1e-9) return { error: 'replacement-credits-exceed-current' };
+    var adjustedQualityPoints = curGpa * curCredits + adjustment;
+    if (adjustedQualityPoints < -1e-9 || adjustedQualityPoints > scaleMax * curCredits + 1e-9) return { error: 'replacement-out-of-range' };
+    var adjustedGpa = round(adjustedQualityPoints / curCredits, 3);
+    var totalCredits = curCredits + newCredits;
+    var bestPossible = round((adjustedQualityPoints + scaleMax * newCredits) / totalCredits, 3);
+    var needed = newCredits > 0 ? (target * totalCredits - adjustedQualityPoints) / newCredits : null;
+    return { adjustedGpa: adjustedGpa, adjustedCredits: curCredits, replacementCredits: round(replacementCredits, 3),
+      replacementCount: replacements.length, needed: needed === null ? null : round(needed, 3),
+      reachable: needed === null ? adjustedGpa >= target : needed <= scaleMax + 1e-9,
+      alreadyMet: needed === null ? adjustedGpa >= target : needed <= 0,
+      bestPossible: bestPossible };
+  }
+
   /* Average points needed on `newCredits` to end at `target`. Inputs come from the owner. */
   function requiredAverage(curGpa, curCredits, newCredits, target, scaleMax) {
     if (!(newCredits > 0) || !(curCredits >= 0) || !isFinite(curGpa) || !isFinite(target)) return { error: 'bad-input' };
@@ -155,7 +186,7 @@
     return pairs;
   }
 
-  E.calc = { round: round, calcSet: calcSet, gpa: gpa, requiredAverage: requiredAverage, pct: pct, courseSummaries: courseSummaries,
+  E.calc = { round: round, calcSet: calcSet, gpa: gpa, requiredAverage: requiredAverage, requiredAverageWithReplacement: requiredAverageWithReplacement, pct: pct, courseSummaries: courseSummaries,
     studyPriorities: studyPriorities, quizQueue: quizQueue, dealFigures: dealFigures, dealTotals: dealTotals, inventoryValue: inventoryValue,
     finSummary: finSummary, cashFlow: cashFlow, budgetStatus: budgetStatus, projectFinance: projectFinance, habitStats: habitStats,
     duplicateTasks: duplicateTasks, tokens: tokens };
