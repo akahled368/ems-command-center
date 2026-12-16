@@ -190,3 +190,26 @@ Validated on `d7e00a8b6ba0fabd7af463441f37082d285efff1`: Node 110/110, benchmark
 ## 11. Owner decision 1 applied on PR #3 (2026-12-16)
 
 `feature/historical-ingestion-readiness` at `3b4505da290fa397258eda0b55f0bd5d7ef0dba1` (not yet in this integration branch): an identifiable source with no date is a warning, not a rejection; unidentifiable sources still reject. 42 historical tests; CI push run 49907119552 and pull_request run 49907131958 succeeded. Dry-run of the 32-record ChatGPT tranche: rejected 0, errors 0, warnings 85, accepted 0 (all records are `personal`, privacy review kept), conflicting 2, 24 records missing subsystem/topic (reported, not guessed). No import was performed.
+
+
+## 12. Historical-ingestion decision 1 and revised package v2 (2026-12-16)
+
+### PR #3 current state
+- PR #3 remains open and non-draft on `feature/historical-ingestion-readiness`, head `3b4505da290fa397258eda0b55f0bd5d7ef0dba1`, targeting `feature/command-center-phase-2`.
+- Owner decision 1 is implemented: an identifiable source with null/absent `source_date` produces `source-date-unknown` warnings; missing source identity, unknown references, and malformed non-null dates remain blocking.
+- CI on the exact PR #3 head passed: 42 historical-ingestion tests, 36 Node tests, 59 Handoff Guard tests, Python compilation and whitespace checks. Push run 49907119552; pull_request run 49907131958.
+- PR #3 is separate from this integration branch. Its validator is dry-run only; no real package is imported into the app.
+
+### ChatGPT package versions — do not conflate
+- Initial v1 Library package `ems-history-package-2026-12-16.zip`: 32 records; 24 records had empty subsystem/topic fields; 9 source entries were undated. The earlier reported dry-run was 0 rejected, 85 warnings, 0 accepted_for_review (all records were privacy-classified personal), and 2 conflicting. This is the initial package, not the revised package.
+- Revised v2 Library package `ems-history-package-v2-2026-12-16.zip`, package ID `ems-history-handoff-2026-12-16-v2`: structural audit found 32 unique records and 33 unique sources; all records have non-empty subsystem/topic/category; all record source references resolve; all 4 declared artifact checksums match.
+- Eight v2 sources have null dates but complete source identity (source type, original identifier and original title); 12 records cite at least one such source. The updated validator should report warnings, not reject those records.
+- All 32 v2 records are privacy-classified `personal`; none is `hum-private`. Privacy review remains mandatory. One duplicate source reference remains in REC-0021 (SRC-0023 appears twice).
+- This v2 review was structural only. **The exact PR #3 dry-run CLI has not yet been run against the v2 ZIP**; no v2 accepted/rejected/conflict counts are established. Do not import it.
+
+### Current PR #26 validation
+- PR #26 remains open and Draft on `integration/ems-command-center-phase-1-10`; current head before this handoff update is `6872584811adf608b128c03129d1e6a9462c6dc0`. It is not merged to `main`.
+- CI passed on that exact head: Node 110/110; synthetic integrity benchmark 50/200/500; Handoff Guard 59/59; Archive Store model/adapter 38/38; Archive Store foundation 16/16; Python compilation and whitespace checks. Push run 49907340557; pull_request run 49907353828.
+- Historical-ingestion tests are not in PR #26; they remain separately covered by PR #3.
+- Playwright E2E 135/135 at iPhone 13 viewport was run locally on code head `d7e00a8b6ba0fabd7af463441f37082d285efff1` with synthetic data. Physical iPhone/Safari and installed-PWA testing remain outstanding.
+- `main` remains `1a3bbdccf4f5273c6d3dc6fea1c0c8c5642e3105`. No merge, deployment, live sync, schema migration or real-data import occurred.
