@@ -43,3 +43,18 @@ Data is per browser; clearing site data erases it (export backups). No sync betw
 
 ## Roadmap
 Remaining Phase 2: reviews, goals/metrics, risks, Guard audit report in-app · Phase 3 specialist workspaces · Phase 4 game engine and Game Theory Lab (hypothetical mango scenario, never real prices) · Phase 5 Notion read-only sync after approval.
+
+
+## Modular platform foundation — Stage 1 (2026-12-16)
+
+The first implementation seam is introduced without changing the persisted data format or replacing the current store:
+
+- `web/js/platform/repository.js` defines a narrow repository port and validates that the selected adapter implements the existing application operations.
+- `web/js/platform/application.js` is the composition root: it selects the current store adapter and exposes the repository to the UI.
+- `web/js/ui/kit.js` now obtains its store interface from the composition root rather than constructing the concrete store itself.
+- `web/index.html` loads platform contracts before UI modules.
+- `web/sw.js` caches the new platform files and bumps the shell cache version.
+
+The repository port intentionally preserves the existing API used by current screens. It is an anti-corruption boundary for this first slice, not yet a domain-level redesign. The concrete adapter remains `core/store.js`; storage key, schema version, backup and import/restore formats are unchanged. Tests in `tests/platform.test.js` cover composition, save/find, backup/restore, integrity, contract validation, and hiding adapter internals.
+
+Next: progressively move UI call sites to explicit application use cases, then split domain policies from persistence operations only where tests demonstrate safe boundaries. Do not replace localStorage or introduce remote sync until a measured need and migration plan exist.
