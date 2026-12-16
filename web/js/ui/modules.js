@@ -162,17 +162,17 @@
   /* ---------------- KNOWLEDGE / INT ---------------- */
   function noteFilter(kinds) {
     var kn = K.st.kn;
-    var list = st('notes').slice().reverse().filter(function (n) { return (!kinds || kinds.indexOf(n.kind) >= 0) && (!kn || n.kind === kn); });
+    var list = K.knowledge.list().slice().reverse().filter(function (n) { return (!kinds || kinds.indexOf(n.kind) >= 0) && (!kn || n.kind === kn); });
     return [kinds ? null : h('div', { class: 'chips', role: 'group' }, [''].concat(['Note', 'Idea', 'Research', 'Source', 'Lesson']).map(function (k) {
       return h('button', { class: 'chip', 'aria-pressed': String(kn === k), onclick: function () { K.st.kn = k; K.render(); } }, k ? K.opt(k) : t('filter.all'));
     })), K.recList('notes', list, 30)];
   }
   K.modules.knowledge = function () {
     return [K.section(t('nav.search'), h('p', null, K.btnLink('#/search', t('kn.search'), 'primary'))),
-      K.section(K.L(S.collections.notes.name) + ' (' + st('notes').length + ')', noteFilter(), K.btnLink('#/add/notes', t('add'), 'small'))];
+      K.section(K.L(S.collections.notes.name) + ' (' + K.knowledge.list().length + ')', noteFilter(), K.btnLink('#/add/notes', t('add'), 'small'))];
   };
   K.modules.int = function () {
-    var research = st('notes').filter(function (n) { return n.kind === 'Research' || n.kind === 'Source'; });
+    var research = K.knowledge.list().filter(function (n) { return n.kind === 'Research' || n.kind === 'Source'; });
     var missing = research.filter(function (n) { return !n.source || !n.sourceDate; });
     return [h('p', { class: 'muted' }, t('int.note')),
       missing.length ? h('p', { class: 'notice warn' }, t('int.missing', { n: missing.length })) : null,
@@ -228,7 +228,7 @@
           h('div', { class: 'stats' }, stat(t('income'), K.money(pf.tx[b].income)), stat(t('expense'), K.money(pf.tx[b].expense)), stat(t('net'), K.money(pf.tx[b].net))));
       })) : null,
       deals.length ? K.collBlock('deals', deals, { preset: 'projectId=' + encodeURIComponent(p.id) }) : null,
-      K.collBlock('notes', st('notes').filter(function (n) { return n.projectId === p.id; }), { preset: 'projectId=' + encodeURIComponent(p.id) })];
+      K.collBlock('notes', K.knowledge.list().filter(function (n) { return n.projectId === p.id; }), { preset: 'projectId=' + encodeURIComponent(p.id) })];
   };
   K.extras.courses = function (c) {
     var sm = C.courseSummaries([c], st('assessments'), st('studysessions'), st('questions'), K.today())[0];
@@ -240,7 +240,7 @@
       K.section(t('quiz.title'), K.btnLink('#/quiz/' + encodeURIComponent(c.id), t('quiz.start'), 'primary')),
       K.collBlock('assessments', by('assessments'), { preset: pre }), K.collBlock('studysessions', by('studysessions'), { preset: pre }),
       K.collBlock('questions', by('questions'), { preset: pre }), K.collBlock('materials', by('materials'), { preset: pre }),
-      K.collBlock('notes', st('notes').filter(function (n) { return n.courseId === c.id; }), { preset: pre })];
+      K.collBlock('notes', K.knowledge.list().filter(function (n) { return n.courseId === c.id; }), { preset: pre })];
   };
   K.extras.parties = function (p) {
     var pre = 'partyId=' + encodeURIComponent(p.id);
