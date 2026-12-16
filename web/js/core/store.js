@@ -300,13 +300,41 @@
           var snapshot = JSON.parse(prev);
           if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
               (snapshot.schema !== SCHEMA && OLD_SCHEMAS.indexOf(snapshot.schema) < 0) ||
-              !Array.isArray(snapshot.tasks) ||
-              (snapshot.audit !== undefined && !Array.isArray(snapshot.audit))) throw new Error('shape');
+              !Array.isArray(snapshot.tasks) || !Array.isArray(snapshot.audit)) throw new Error('shape');
           var candidate = Object.assign(empty(), snapshot, { schema: SCHEMA });
           COLLS.forEach(function (coll) {
-            if (snapshot[coll] !== undefined && !Array.isArray(snapshot[coll])) throw new Error('collection');
-            if (!Array.isArray(candidate[coll])) candidate[coll] = [];
-            if (candidate[coll].some(function (row) { return !row || typeof row !== 'object' || Array.isArray(row); })) throw new Error('row');
+            if (!Array.isArray(snapshot[coll])) throw new Error('collection');
+            snapshot[coll].forEach(function (row) {
+              if (!row || typeof row !== 'object' || Array.isArray(row) ||
+                  typeof row.id !== 'string' || !row.id.trim() ||
+                  typeof row.createdAt !== 'string' || typeof row.updatedAt !== 'string') throw new Error('row');
+              if (coll === 'tasks') {
+                if (row.type !== 'task' || typeof row.title !== 'string' || !row.title.trim() ||
+                    typeof row.system !== 'string' || !row.system.trim() ||
+                    M.TASK_STATUS.indexOf(row.status) < 0 || M.PRIORITY.indexOf(row.priority) < 0 ||
+                    M.LABELS.indexOf(row.label) < 0 ||
+                    (row.due !== '' && !M.isDate(row.due)) ||
+                    ['nextAction', 'acceptance', 'blocker', 'evidence'].some(function (key) {
+                      return typeof row[key] !== 'string' && row[key] !== true;
+                    }) ||
+                    typeof row.projectId !== 'string' ||
+                    ['focus'].some(function (key) { return ['','main','support'].indexOf(row[key]) < 0; })) throw new Error('task');
+                return;
+              }
+              var spec = S.collections[coll];
+              if (!spec || row.type !== coll) throw new Error('type');
+              spec.fields.forEach(function (field) {
+                var value = row[field.k];
+                if (field.t === 'n' && value !== null && (typeof value !== 'number' || !isFinite(value))) throw new Error('number');
+                if (field.t === 'd' && (typeof value !== 'string' || (value !== '' && !M.isDate(value)))) throw new Error('date');
+                if ((field.t === 's' || field.t === 'r' || field.t === 't') && typeof value !== 'string') throw new Error('text');
+                if (field.t === 's' && field.opts.indexOf(value) < 0 && value !== '' && !field.req) throw new Error('option');
+                if (field.t === 's' && field.opts.indexOf(value) < 0) throw new Error('option');
+              });
+              if (S.validate(spec, row, function (target, id) {
+                return (candidate[target] || []).some(function (item) { return item && item.id === id; });
+              }).length) throw new Error('record');
+            });
           });
           if (integrity(candidate).length) throw new Error('integrity');
         } catch (e) {
