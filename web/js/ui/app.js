@@ -5,6 +5,13 @@
   var h = K.h, t = K.t, store = K.store, st = K.st;
   var C = E.calc;
 
+  /* Local metric renderer for the home performance panel. */
+  function stat(label, value) {
+    return h('div', { class: 'stat' },
+      h('span', { class: 'stat-l' }, label),
+      h('strong', { class: 'stat-v' }, value));
+  }
+
   /* ---------- tasks ---------- */
   function taskRow(task, detail) {
     var late = task.due && M.isOpen(task) && task.due < K.today();
