@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
-['core/model', 'core/store', 'core/i18n', 'data/systems'].forEach((f) => require(path.join(root, 'web/js', f + '.js')));
+['core/model', 'core/schema', 'core/store', 'core/calc', 'core/i18n', 'data/systems', 'data/mock'].forEach((f) => require(path.join(root, 'web/js', f + '.js')));
 const E = globalThis.EMS;
 const M = E.model;
 const NOW = '2026-12-14T20:00:00.000Z';
@@ -37,7 +37,7 @@ test('every change is traceable with before and after', () => {
   const t = s.saveTask(base).task;
   s.saveTask({ id: t.id, title: 'T2' });
   s.saveTask({ id: t.id, title: 'T2' });
-  assert.deepStrictEqual(s.state.audit.map((a) => a.action), ['task.create', 'task.update']);
+  assert.deepStrictEqual(s.state.audit.map((a) => a.action), ['create', 'update']);
   assert.deepStrictEqual(s.state.audit[1].fields, [{ field: 'title', before: 'T', after: 'T2' }]);
 });
 
@@ -108,7 +108,7 @@ test('demo data is labelled mock, removable, and never exported to the Guard', (
   const s = fresh();
   const real = s.saveTask(base).task;
   const demo = E.store.parseImport(E.mock('2026-12-14'), NOW);
-  [...demo.tasks, ...demo.projects, ...demo.decisions].forEach((r) => assert.strictEqual(r.label, 'mock'));
+  Object.values(demo.data).flat().forEach((r) => assert.strictEqual(r.label, 'mock'));
   s.applyImport(E.store.planImport(s.state, demo), false);
   assert.strictEqual(JSON.parse(s.exportGuardTasks()).length, 1);
   s.removeMock();
@@ -139,16 +139,16 @@ test('search handles Arabic spelling variants', () => {
 
 test('every string has Arabic and English, and every literal key used by the UI exists', () => {
   for (const [k, v] of Object.entries(E.i18n.strings)) assert.ok(v.length === 2 && v[0] && v[1], k);
-  const src = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
+  const src = ['kit', 'records', 'modules', 'app'].map((f) => fs.readFileSync(path.join(root, 'web/js/ui/' + f + '.js'), 'utf8')).join('\n');
   const used = [...src.matchAll(/\bt\('([\w.\- ]+)'[,)]/g)].map((m) => m[1]);
-  assert.ok(used.length > 50);
+  assert.ok(used.length > 150);
   used.forEach((k) => assert.ok(E.i18n.strings[k], 'missing ' + k));
 });
 
 test('unregistered modules are never shown as Active', () => {
   E.systems.list.filter((s) => ['fin', 'health', 'human', 'knowledge', 'games'].includes(s.id))
     .forEach((s) => assert.strictEqual(s.status, null));
-  assert.strictEqual(E.systems.forTaskSystem('EMS HUM').id, 'health');
+  assert.strictEqual(E.systems.forTaskSystem('EMS HUM').id, 'human');
 });
 
 test('app files referenced by the page and service worker exist; no external requests', () => {
@@ -160,8 +160,9 @@ test('app files referenced by the page and service worker exist; no external req
   [...refs, ...cached].forEach((f) => assert.ok(fs.existsSync(path.join(web, f)), f));
   refs.filter((f) => /\.(js|css)$/.test(f)).forEach((f) => assert.ok(cached.includes(f), 'not cached: ' + f));
   refs.forEach((f) => assert.ok(!/^https?:/.test(f)));
-  const app = fs.readFileSync(path.join(web, 'js/ui/app.js'), 'utf8');
-  assert.ok(!/innerHTML|fetch\(|XMLHttpRequest/.test(app));
+  fs.readdirSync(path.join(web, 'js/ui')).forEach((f) => {
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|eval\(|fetch\(|XMLHttpRequest|document\.write/.test(fs.readFileSync(path.join(web, 'js/ui', f), 'utf8')), f);
+  });
 });
 
 test('Handoff Guard reads the exported tasks.json and agrees on the counts', () => {

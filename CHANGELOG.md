@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased - feature/command-center-phase-2
+- Generic record layer: create/edit/delete with validation, required links, cascade rules, audit trail.
+- ACA, BUS, FIN, HUM, Knowledge/INT workspaces; OS conflict checks; quiz; GPA scenario calculator.
+- Full backup, restore with preview, undo, link-integrity check; backup schema 2 (schema 1 still loads).
+- 36 Node tests, 110-check browser test at iPhone size.
+
 ## Unreleased - feature/command-center-phase-1
 - Phase 1 PWA: cockpit, system directory, tasks/projects/decisions, search, import/export, Arabic/English, RTL.
 - Domain rules (status transitions, evidence, focus limits), on-device store with audit trail.

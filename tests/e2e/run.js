@@ -1,0 +1,187 @@
+'use strict';
+/* Browser test at iPhone size. Needs Playwright (not part of the app) and a static server for web/.
+ *   (cd web && python3 -m http.server 8765) &   node tests/e2e/run.js [outDir]
+ * Writes screenshots to outDir (default: ./e2e-out). Exit code 1 if any check fails. */
+const { chromium, devices } = require('playwright');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const BASE = process.env.EMS_URL || 'http://localhost:8765/';
+const OUT = process.argv[2] || 'e2e-out';
+fs.mkdirSync(OUT, { recursive: true });
+const results = [], errs = [];
+const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : String(extra || '')]); };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'ar-EG', acceptDownloads: true });
+  let p = await ctx.newPage();
+  const wire = (pg) => {
+    pg.on('console', (m) => m.type() === 'error' && errs.push('console: ' + m.text()));
+    pg.on('pageerror', (e) => errs.push('pageerror: ' + e));
+    pg.on('requestfailed', (r) => errs.push('requestfailed: ' + r.url()));
+    pg.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
+    pg.on('dialog', (d) => d.accept());
+  };
+  wire(p);
+  const go = async (hash) => { await p.goto(BASE + '#/' + hash); await p.reload(); await p.waitForSelector('h1'); };
+  const nav = async (hash) => {
+    await p.evaluate((h) => { location.hash = h; }, '#/' + hash);
+    try { await p.waitForSelector('main h1', { timeout: 5000 }); } catch (e) { console.log('NAV FAILED', hash, errs.join(' | '), (await p.locator('main').innerHTML()).slice(0, 700)); throw e; }
+    await p.waitForTimeout(60);
+  };
+  const fill = async (o) => { for (const [k, v] of Object.entries(o)) { const el = p.locator('#f-' + k); const tag = await el.evaluate((e) => e.tagName); if (tag === 'SELECT') await el.selectOption(v); else await el.fill(v); } };
+  const submit = async () => { await p.click('form button[type=submit]'); await p.waitForTimeout(80); };
+  const text = async () => p.locator('main').innerText();
+  const shot = (n) => p.screenshot({ path: path.join(OUT, n + '.png') });
+  const overflow = async (n) => check('no horizontal overflow: ' + n, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+
+  await p.goto(BASE); await p.waitForSelector('h1');
+  check('empty state shown first', (await text()).includes('ابدأ ببياناتك'));
+  await shot('01-empty');
+
+  // ---- tasks
+  await nav('new'); await fill({ title: 'مراجعة الاقتصاد الجزئي', system: 'EMS ACA', status: 'In progress', priority: 'P1' }); await submit();
+  check('in-progress task without next action is refused', (await p.locator('[role=alert]').innerText()).includes('خطوة تالية'));
+  await fill({ nextAction: 'حل اختبار الفصل الثالث', due: '2026-12-20' }); await submit();
+  check('task saved and opened', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  await p.click('button:has-text("أولوية رئيسية")');
+  await nav(''); check('home shows the chosen main priority', (await p.locator('.focus').innerText()).includes('مراجعة الاقتصاد الجزئي'));
+  await shot('02-home-with-task');
+  await p.click('a.row:has-text("مراجعة الاقتصاد الجزئي")'); await p.waitForSelector('h1');
+  await p.click('a:has-text("تعديل")'); await p.waitForSelector('#f-title'); await fill({ priority: 'P2' }); await submit();
+  check('edit is traced in history', (await text()).includes('update') && (await text()).includes('الأولوية'));
+
+  // ---- projects
+  await nav('add/projects'); await fill({ title: 'مشروع الفواكه المجففة', system: 'EMS BUS', status: 'In progress', nextAction: 'مقارنة موردين' }); await submit();
+  check('project created', (await text()).includes('مشروع الفواكه المجففة'));
+  const projUrl = p.url();
+  await p.click('a:has-text("مهمة جديدة")'); await p.waitForSelector('#f-title');
+  check('new task from project is pre-linked', (await p.locator('#f-projectId option:checked').innerText()).includes('مشروع الفواكه'));
+  await fill({ title: 'طلب عرض سعر', status: 'In progress', nextAction: 'اتصال بالمورد' }); await submit();
+  await p.goto(projUrl); await p.waitForSelector('h1');
+  check('project page lists its linked task', (await text()).includes('طلب عرض سعر'));
+
+  // ---- ACA
+  await nav('add/courses'); await fill({ title: 'اقتصاد جزئي', credits: '٣', gradePoints: '٣٫٥', status: 'Completed' }); await submit();
+  check('Arabic digits accepted', (await text()).includes('3.5'));
+  const courseUrl = p.url();
+  await nav('add/courses'); await fill({ title: 'إحصاء', credits: '4', gradePoints: '2.5', status: 'Completed' }); await submit();
+  await nav('system/aca');
+  check('GPA computed from entered courses (2.929)', (await text()).includes('2.929'), await text());
+  await p.fill('#c-cur', '3'); await p.fill('#c-cred', '60'); await p.fill('#c-add', '15'); await p.fill('#c-target', '3.2'); await p.fill('#c-scale', '4');
+  await p.click('button:has-text("احسب")');
+  check('scenario calculator result', (await p.locator('.panel .notice').innerText()).includes('4'));
+  await p.fill('#c-target', '3.9'); await p.click('button:has-text("احسب")');
+  check('unreachable target explained', (await p.locator('.panel .notice').innerText()).includes('غير ممكن'));
+  await shot('03-aca');
+  await p.goto(courseUrl); await p.waitForSelector('h1');
+  await p.click('a[href*="add/assessments"]'); await p.waitForSelector('#f-title');
+  check('course pre-selected in assessment form', (await p.locator('#f-courseId option:checked').innerText()).includes('اقتصاد جزئي'));
+  await fill({ title: 'ميدتيرم', kind: 'Midterm', date: '2026-12-22', score: '40', maxScore: '30' }); await submit();
+  check('score above max refused', (await p.locator('[role=alert]').innerText()).includes('الدرجة'));
+  await fill({ score: '', maxScore: '30' }); await submit();
+  check('upcoming assessment saved', (await text()).includes('ميدتيرم'));
+  await p.goto(courseUrl); await p.waitForSelector('h1');
+  await p.click('a[href*="add/questions"]'); await p.waitForSelector('#f-title');
+  await fill({ title: 'ما هي تكلفة الفرصة؟', answer: 'قيمة أفضل بديل مُتنازَل عنه.' }); await submit();
+  await nav('quiz/all'); await p.click('button:has-text("أظهر الإجابة")'); await p.click('button:has-text("عرفتها")');
+  check('quiz finishes with a score', (await text()).includes('عرفت 1 من 1'));
+  await shot('04-quiz-done');
+  await nav('system/aca');
+  check('upcoming exam listed on ACA', (await text()).includes('ميدتيرم'));
+  await p.goto(courseUrl); await p.waitForSelector('h1'); await p.click('button:has-text("حذف")');
+  check('course in use cannot be deleted', (await text()).includes('لا يمكن الحذف'));
+
+  // ---- BUS
+  await nav('add/parties'); await fill({ title: 'مورد الزبيب', role: 'Supplier' }); await submit();
+  await nav('add/deals'); await fill({ title: 'شحنة زبيب', stage: 'Negotiation', basis: 'Forecast', qty: '100', unit: 'كجم', unitCost: '40', unitPrice: '55' }); await submit();
+  check('deal margin shown with its basis', (await text()).includes('1,500') && (await text()).includes('متوقع'));
+  await nav('system/bus');
+  check('BUS totals keep the forecast label', (await text()).includes('متوقع') && (await text()).includes('1,500'));
+  await shot('05-bus');
+
+  // ---- FIN
+  await nav('add/transactions'); await fill({ title: 'مبيعات', kind: 'Income', amount: '1000', date: '2026-12-10', basis: 'Actual' }); await submit();
+  await nav('add/transactions'); await fill({ title: 'نقل', kind: 'Expense', amount: '300', date: '2026-12-11', basis: 'Actual', category: 'نقل' }); await submit();
+  await nav('add/transactions'); await fill({ title: 'تقدير مبيعات', kind: 'Income', amount: '9000', date: '2026-12-12', basis: 'Forecast' }); await submit();
+  await nav('add/transactions'); await p.click('form button[type=submit]');
+  check('transaction needs an explicit basis', (await p.locator('[role=alert]').innerText()).includes('نوع الرقم'));
+  await nav('system/fin');
+  const fin = await text();
+  check('FIN shows actual net 700 and forecast separately', fin.includes('700') && fin.includes('9,000') && fin.includes('فعلي') && fin.includes('متوقع') && !fin.includes('9,700'), fin);
+  await shot('06-fin');
+
+  // ---- HUM privacy
+  await nav('add/habits'); await fill({ title: 'قراءة عشرين دقيقة' }); await submit();
+  await nav('system/human'); await p.click('button:has-text("سجّل اليوم")');
+  check('habit marked today', (await text()).includes('تمت اليوم'));
+  await nav('add/goals'); await fill({ title: 'هدف شخصي خاص' }); await submit();
+  await nav('add/notes'); await fill({ title: 'ملاحظة عن المفاوضات', kind: 'Research', body: 'التفاوض المتكرر يبني الثقة', source: 'مقال', sourceDate: '2026-12-01', tags: 'تفاوض' }); await submit();
+  await nav('search'); await p.fill('input.search', 'الثقة'); await p.waitForSelector('ul.list');
+  check('search finds note body text', (await text()).includes('ملاحظة عن المفاوضات'));
+  await p.fill('input.search', 'قراءة'); await p.waitForTimeout(80);
+  check('private habit not in global search', (await text()).includes('لا نتائج'));
+  await p.fill('input.search', 'هدف شخصي'); await p.waitForTimeout(80);
+  check('private goal not in global search', (await text()).includes('لا نتائج'));
+  await nav('');
+  check('private data not on home', !(await text()).includes('قراءة عشرين'));
+  await nav('system/os'); check('OS page opens', (await text()).includes('تضارب الأولويات'));
+  await nav('system/knowledge'); check('Knowledge page lists note', (await text()).includes('ملاحظة عن المفاوضات'));
+  await nav('system/int'); check('INT page lists research', (await text()).includes('ملاحظة عن المفاوضات'));
+
+  // ---- persistence: reload and a brand new tab
+  await p.reload(); await p.waitForSelector('h1');
+  await nav('tasks'); check('data survives reload', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  const p2 = await ctx.newPage(); wire(p2); await p2.goto(BASE + '#/tasks'); await p2.waitForSelector('h1');
+  check('data visible in a new tab (reopened app)', (await p2.locator('main').innerText()).includes('طلب عرض سعر')); await p2.close();
+
+  // ---- delete
+  await nav('tasks'); await p.click('a.row:has-text("طلب عرض سعر")'); await p.waitForSelector('h1'); await p.click('button:has-text("حذف")');
+  await p.waitForSelector('h1'); await nav('tasks');
+  check('task deleted', !(await text()).includes('طلب عرض سعر'));
+
+  // ---- backup, reset, restore
+  await nav('more');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("تنزيل نسخة احتياطية كاملة")')]);
+  const backupFile = path.join(os.tmpdir(), 'ems-e2e-backup.json'); await dl.saveAs(backupFile);
+  const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
+  check('backup contains all collections', backup.tasks.length >= 1 && backup.courses.length === 2 && backup.transactions.length === 3 && backup.habits.length === 1 && backup.schema.startsWith('ems-command-center/'));
+  await shot('07-more');
+  await p.click('button:has-text("مسح بيانات هذا الجهاز")'); await p.waitForTimeout(100);
+  await nav(''); check('data erased after reset', (await text()).includes('ابدأ ببياناتك'));
+  await nav('more'); await p.locator('label[data-mode=restore] input').setInputFiles(backupFile); await p.waitForSelector('text=معاينة الاستعادة');
+  check('restore preview shows counts', (await text()).includes('سيُزال'));
+  await shot('08-restore-preview');
+  await p.click('button:has-text("استبدال كل البيانات")'); await p.waitForTimeout(150);
+  await nav('system/fin'); check('restored data back (FIN)', (await text()).includes('700'));
+  await nav('tasks'); check('restored data back (tasks)', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  await nav('more'); await p.click('button:has-text("التراجع عن آخر استيراد")'); await p.waitForTimeout(150);
+  await nav(''); check('undo of restore returns the empty state', (await text()).includes('ابدأ ببياناتك'));
+  await nav('more'); await p.locator('label[data-mode=import] input').setInputFiles(backupFile); await p.waitForSelector('text=معاينة الاستيراد');
+  check('import preview offered', (await text()).includes('جديد:'));
+  await p.click('button:has-text("أضف الجديد واحتفظ بالموجود")'); await p.waitForTimeout(150);
+  await nav('tasks'); check('import merged data', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  await nav('more');
+  const integ = await text(); check('link check passes after import', integ.includes('سليم'));
+
+  // ---- every route renders at phone width, English/LTR
+  const routes = ['', 'systems', 'tasks', 'search', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/health', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
+    'list/courses', 'list/transactions', 'list/deals', 'list/notes', 'list/projects', 'list/decisions', 'add/decisions', 'add/skills', 'add/inventory', 'add/budgets', 'add/materials', 'add/studysessions', 'add/activities', 'quiz/all'];
+  for (const r of routes) { await nav(r); check('route renders: ' + (r || 'home'), (await p.locator('main h1').count()) >= 1 && !(await text()).includes('الصفحة غير موجودة'), r); await overflow(r || 'home'); }
+  await nav('system/bad'); check('unknown system shows not-found', (await text()).includes('الصفحة غير موجودة'));
+  await p.click('header >> text=English'); await p.waitForSelector('h1');
+  check('English switches to LTR', (await p.evaluate(() => document.documentElement.dir)) === 'ltr');
+  await nav('system/aca'); check('English module page', (await text()).includes('Study priorities')); await shot('09-aca-en');
+  await nav('system/fin'); check('English FIN labels', (await text()).includes('Actual'));
+  await p.click('header >> text=العربية');
+  const small = await p.evaluate(() => [...document.querySelectorAll('a,button,input,select,textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5 && !e.classList.contains('visually-hidden') && getComputedStyle(e).position !== 'absolute'; }).map((e) => e.tagName + ':' + (e.textContent || '').slice(0, 15)));
+  check('touch targets at least 44px', !small.length, small.join(','));
+  await nav('system/bus'); const sm2 = await p.evaluate(() => [...document.querySelectorAll('a,button,input,select,textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5 && !e.classList.contains('visually-hidden') && getComputedStyle(e).position !== 'absolute'; }).length);
+  check('touch targets on BUS page', sm2 === 0, sm2);
+  await ctx.setOffline(true); await p.reload(); await p.waitForSelector('h1'); check('works offline after first load', true); await ctx.setOffline(false);
+  check('no console, page or network errors', errs.length === 0, errs.join(' | '));
+  await b.close();
+  const failed = results.filter((r) => !r[1]);
+  results.forEach((r) => console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0] + (r[2] ? '  -> ' + r[2].slice(0, 300) : '')));
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -5,21 +5,20 @@ Arabic-first, mobile-first, dependency-free PWA for the Economic Mindset System 
 **Status: Phase 1 (manual mode M0).** Notion stays the canonical record. This app has no Notion connection, no
 backend, no secrets. Data lives only in the browser on the device and moves in and out through files.
 
-## What works now
-- Home cockpit: main priority + up to two supporting (chosen by the owner, never by the app), active tasks, blockers,
-  next actions, deadlines, projects, decisions, system status.
-- System directory: 11 modules with truthful state. Status is copied from the Notion registry (as of 2026-12-14);
-  modules not registered there (FIN, HEALTH, HUMAN, KNOWLEDGE, GAMES) show "Not registered".
-- Shared tasks/projects/decisions: validated status changes (in progress needs a next action, Done needs evidence),
-  audit trail with before/after, one-owner-system per task.
-- Search (Arabic spelling-tolerant), Arabic/English with RTL/LTR, offline app shell (service worker).
-- Import: full backup or Handoff Guard `tasks.json`, with a preview; nothing is overwritten unless chosen.
-- Export: full backup JSON and a Guard-compatible `tasks.json`.
-- Demo data: labelled "mock", removable, never exported to the Guard.
+## What works now (Phase 2)
+- **Home:** main priority + up to two supporting (chosen by you, never by the app), blockers, deadlines incl. exams, next actions, projects with next step, decisions, system status.
+- **Create / edit / delete** for tasks, projects, decisions and every module record. Deleting is confirmed, blocked when other records depend on the item, and traced in the change history.
+- **ACA:** courses, exams and grades, GPA from your entries, GPA scenario calculator, study sessions, study priorities (with reasons), question bank and quiz that records what you miss, lecture/file references.
+- **BUS:** suppliers/customers, deals with stages, cost/revenue/margin (actual, forecast and assumption never added together), negotiation log, inventory.
+- **FIN:** transactions (every one must say Actual, Forecast or Assumption), budgets vs actual spending, cash flow from actual only, project-level figures.
+- **HUM:** habits with daily check, goals, skills (self-rated until you attach evidence). Private: hidden from Home and global search.
+- **Knowledge / INT:** notes, ideas, lessons, research and sources (source and date flagged when missing), linked to projects and courses, searchable.
+- **OS:** priority-conflict checks (P1 overload, overdue, missing next action, duplicate tasks using the Handoff Guard rule).
+- **Data safety:** local storage only, full backup, restore with preview, merge-import with preview, one-step undo of the last import/restore, link-integrity check, Handoff Guard `tasks.json` import/export.
+- Arabic/English, RTL/LTR, offline app shell. Demo data is labelled "mock", used for figures only when no real data exists, and removable.
 
 ## What does not work yet
-Specialist workspaces beyond a task list (Phase 3), the Game Series and Game Theory Lab (Phase 4), Notion sync, push
-notifications, background jobs. See `docs/ARCHITECTURE.md`.
+Health tracking, the Game Series and Game Theory Lab, Notion sync, push notifications, background jobs, multi-device sync, file storage (only references to files). See `docs/ARCHITECTURE.md`.
 
 ## Run
 No install step. `cd web && python3 -m http.server 8000`, open http://localhost:8000.
@@ -28,10 +27,10 @@ Config: none required; see `.env.example` (reserved for Phase 5, empty by design
 
 ## Test
 ```
-node --test tests/*.test.js                      # app logic, i18n, assets, Guard compatibility (18)
+node --test tests/*.test.js                      # app logic, calculations, data safety, Guard compatibility (36)
 python3 -m unittest test_ems_tools test_ems_audit  # Handoff Guard, unchanged (59)
 ```
-Browser checks at iPhone size use Playwright (see `docs/ARCHITECTURE.md`, Testing).
+Browser test at iPhone size (110 checks, needs Playwright): `(cd web && python3 -m http.server 8765) & node tests/e2e/run.js out/`.
 
 ## Layout
 `web/` the app · `tests/` Node tests · `tools/` icon and preview scripts · `docs/` architecture ·

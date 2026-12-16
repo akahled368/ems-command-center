@@ -10,6 +10,9 @@
 ## Stack decision
 Plain HTML/CSS/JS, no framework or dependency (installs are unavailable and unnecessary at this size). Logic in `web/js/core` has no DOM access, so Node tests run it directly. Views build DOM with text nodes only; CSP `default-src 'self'` and no network calls.
 
+## Phase 2 additions
+`core/schema.js` declares every record type (fields, labels, links, rules) once; the store, forms, lists, search and import all read it, so a new record type is one entry. `core/calc.js` holds all calculations as pure functions. Rules: required links must exist; a record other records require cannot be deleted; optional links are cleared and logged; money figures carry a basis (Actual/Forecast/Assumption) and are summed per basis; demo records never mix into real totals. Habits, goals and skills are private: excluded from Home, global search and the Guard export (they are in backups).
+
 ## Modules
 `core/model.js` rules, cockpit, focus, search · `core/store.js` persistence, audit, import plan · `core/i18n.js` strings ·
 `data/systems.js` directory and mock generator · `ui/app.js` routing and views · `sw.js` offline shell.
@@ -33,10 +36,10 @@ Official Notion API with an internal integration limited to the listed databases
 M0 only. iPhone PWAs cannot be assumed to run background sync or notifications; none are claimed.
 
 ## Testing
-Node: 18 tests (rules, audit trail, import safety, backup round trip, Arabic search, i18n coverage, asset references, no network or markup injection, Guard reads exported tasks.json and agrees on counts). Guard: 59 unchanged. Browser: Playwright iPhone 13 profile over every route, console errors, horizontal overflow, 44px touch targets, RTL/LTR switch. Not tested: a physical iPhone, Safari engine, installed PWA behavior.
+Node: 36 tests (rules, audit trail, CRUD and delete rules, persistence across reopen, restore/undo, import safety, GPA and finance maths, basis separation, private modules, Arabic digits and search, i18n coverage, asset references, no network or markup injection, Guard compatibility and duplicate-rule parity). Guard: 59 unchanged. Browser (`tests/e2e/run.js`, 110 checks): iPhone 13 profile, full create/edit/delete flows in every module, reload and new-tab persistence, backup download, reset, restore, undo, import, every route, console errors, overflow, 44px targets, RTL/LTR, offline. Not tested: a physical iPhone, Safari engine, installed PWA behavior.
 
 ## Known limitations
 Data is per browser; clearing site data erases it (export backups). No sync between devices. Mock data only on request. Dates use the device clock. Specialist modules are task lists plus truthful "planned" lists.
 
 ## Roadmap
-Phase 2 decisions/blocker/review models and Guard rules shown in-app · Phase 3 specialist workspaces · Phase 4 game engine and Game Theory Lab (hypothetical mango scenario, never real prices) · Phase 5 Notion read-only sync after approval.
+Remaining Phase 2: reviews, goals/metrics, risks, Guard audit report in-app · Phase 3 specialist workspaces · Phase 4 game engine and Game Theory Lab (hypothetical mango scenario, never real prices) · Phase 5 Notion read-only sync after approval.
