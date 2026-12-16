@@ -21,6 +21,13 @@ backend, no secrets. Data lives only in the browser on the device and moves in a
 ## What does not work yet
 Health tracking, the Game Series and Game Theory Lab, Notion sync, push notifications, background jobs, multi-device sync, file storage (only references to files). See `docs/ARCHITECTURE.md`.
 
+## Known limits (verified against the code)
+- Full backups include private HUM records (habits, goals, skills). HUM is excluded only from Home, global search and the Guard task export, so keep backup files private. This is not encryption or access control.
+- ACA assessment averages are plain averages; assessment weights are not applied.
+- The GPA scenario calculator does not model the university's grade-replacement policy.
+- If the browser refuses to save (storage full or blocked), the action is refused with a message and nothing changes in memory or storage; undo refuses a damaged undo copy.
+- Not tested on a physical iPhone/Safari or as an installed PWA.
+
 ## Run
 No install step. `cd web && python3 -m http.server 8000`, open http://localhost:8000.
 Single-file review copy: `python3 tools/build_preview.py out.html`.
