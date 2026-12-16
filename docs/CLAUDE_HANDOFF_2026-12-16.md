@@ -171,3 +171,18 @@ Not verified:
 - Handoff Guard operating manual: https://app.notion.com/p/420260ec38d88112a332f855c099f83d
 
 **Reply protocol:** append a new Notion Mailbox message citing MSG-20261216-001. Do not edit or delete prior messages. State exact files/commits/tests changed, what was not changed, and any owner decision required.
+
+## 10. Persistence reconciliation result (Claude, 2026-12-16)
+
+Integrated once into this branch, no merge of the divergent branches:
+
+| Source | Disposition |
+|---|---|
+| `fix/store-persistence-failure` (PR #1, 92e84ad) | Already identical in `web/js/core/store.js`; nothing re-applied |
+| `fix/persistence-failure-consolidated` (a01a13c) | Cherry-picked with `-x`: undo snapshot validation (shape, rows, fields, integrity), habit/quiz failure messages, failed-reset and malformed-undo tests. Its CI workflow commit was skipped (branch already has one) |
+| `fix/persistence-consolidated` (255b281) | Only `tests/persistence.test.js` (15 failure-path tests) and the known-limits README section were taken; its store/UI changes are superseded by the cherry-picks above |
+| `fix/persistence-failure-handling` (b83879c) | Superseded: it uses a second error code (`storage-write`) and a `false` return convention; the branch keeps the `storage-unavailable` convention. Its unique tests are covered by `tests/persistence.test.js` |
+
+Error code standard: `storage-unavailable` for failed writes; `storage-corrupt` for unreadable saved data or a damaged undo copy.
+
+Validated on `d7e00a8b6ba0fabd7af463441f37082d285efff1`: Node 110/110, benchmark integrity 50/200/500, Guard 59, historical 37, Archive Store tests, compile and whitespace checks; Actions push run 49905935643 and pull_request run 49905947998 succeeded. Playwright E2E (iPhone 13 viewport, local server, synthetic data) 135/135 on the same source. Not performed: physical iPhone/Safari, installed PWA.
