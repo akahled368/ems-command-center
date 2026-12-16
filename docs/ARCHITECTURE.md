@@ -72,3 +72,18 @@ The first application-level bounded context is extracted behind the repository p
 - `tests/tasks_application.test.js` covers contract validation, use-case delegation, integration with the existing in-memory store adapter, and the UI boundary.
 
 No task schema, storage key, backup/import format, or store implementation was changed. This is the first bounded-context extraction, not a claim that every cross-domain read has been eliminated. No real data, migration, cloud integration, merge to main, or deployment is part of this stage.
+
+
+## Projects & Portfolio bounded context — Stage 4 (2026-12-16)
+
+The second application-level bounded context is extracted behind explicit repository and Tasks ports:
+
+- `web/js/platform/repository.js` exposes `listProjects()` as a project collection query without making the application service inspect raw repository state.
+- `web/js/application/projects.js` exposes list, find, save, remove, and tasksFor use cases. It depends on the repository port and the Tasks application service, not on DOM APIs or browser storage.
+- The composition/UI kit creates the Projects service as `K.projects`.
+- Generic project list, form, detail, relationship lookup, and delete flows route through Projects; specialist project summaries and linked-task panels use Projects queries.
+- Existing store validation, audit behavior, relationship protections, and task unlink behavior remain authoritative.
+- The new module is loaded by the app shell and included in the offline service-worker cache.
+- `tests/projects_application.test.js` covers contract validation, delegation, store integration, relationship behavior, and presentation boundaries. Repository query coverage is added to `tests/platform.test.js`.
+
+No project schema, storage key, backup/import format, or persistence implementation was changed. This stage extracts an application boundary; it does not yet move project domain policies out of the legacy store. No real data, migration, cloud integration, merge to main, or deployment is part of this stage.
