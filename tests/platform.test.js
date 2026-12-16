@@ -19,11 +19,14 @@ test('composition root exposes a stable repository port backed by the memory ada
   assert.strictEqual(repo.status, 'ok');
   assert.deepStrictEqual(repo.state.tasks, []);
   assert.deepStrictEqual(repo.listTasks(), []);
+  assert.deepStrictEqual(repo.listProjects(), []);
   const saved = repo.saveTask({ title: 'Architecture test', system: 'EMS OS' });
   assert.strictEqual(saved.task.title, 'Architecture test');
   assert.strictEqual(repo.find('tasks', saved.task.id).id, saved.task.id);
   assert.strictEqual(repo.listTasks()[0].id, saved.task.id);
   assert.strictEqual(repo.state.audit.length, 1);
+  const project = repo.saveRecord('projects', { title: 'Project port test', system: 'EMS OS' });
+  assert.strictEqual(repo.listProjects()[0].id, project.record.id);
 });
 
 test('repository port preserves backup, restore and integrity operations', () => {
