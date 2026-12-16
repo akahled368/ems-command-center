@@ -1,7 +1,7 @@
 # EMS Archive Store Foundation — Architecture & UI Contract
 
-**Date:** 2026-12-16  
-**Status:** implementation contract for an isolated prototype  
+**Date:** 2026-12-16
+**Status:** implementation contract for an isolated prototype
 **Target branch:** feature/archive-store-import-review
 
 ## 1. Product intent
