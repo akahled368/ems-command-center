@@ -186,3 +186,7 @@ Integrated once into this branch, no merge of the divergent branches:
 Error code standard: `storage-unavailable` for failed writes; `storage-corrupt` for unreadable saved data or a damaged undo copy.
 
 Validated on `d7e00a8b6ba0fabd7af463441f37082d285efff1`: Node 110/110, benchmark integrity 50/200/500, Guard 59, historical 37, Archive Store tests, compile and whitespace checks; Actions push run 49905935643 and pull_request run 49905947998 succeeded. Playwright E2E (iPhone 13 viewport, local server, synthetic data) 135/135 on the same source. Not performed: physical iPhone/Safari, installed PWA.
+
+## 11. Owner decision 1 applied on PR #3 (2026-12-16)
+
+`feature/historical-ingestion-readiness` at `3b4505da290fa397258eda0b55f0bd5d7ef0dba1` (not yet in this integration branch): an identifiable source with no date is a warning, not a rejection; unidentifiable sources still reject. 42 historical tests; CI push run 49907119552 and pull_request run 49907131958 succeeded. Dry-run of the 32-record ChatGPT tranche: rejected 0, errors 0, warnings 85, accepted 0 (all records are `personal`, privacy review kept), conflicting 2, 24 records missing subsystem/topic (reported, not guessed). No import was performed.
