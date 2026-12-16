@@ -113,7 +113,7 @@
     out.push(K.section(t('bus.stages'), Object.keys(stages).length ? h('div', { class: 'row-meta' }, Object.keys(stages).map(function (k) { return K.badge(K.opt(k) + ': ' + stages[k]); })) : K.empty(t('empty.records'))));
     var iv = C.inventoryValue(inv.rows);
     out.push(K.section(t('inv.title'), h('div', { class: 'stats' }, stat(t('inv.value'), K.money(iv.value), iv.unpriced ? t('inv.unpriced', { n: iv.unpriced }) : ''), stat(t('inv.items'), String(inv.rows.length)))));
-    out.push(K.collBlock('projects', st('projects').filter(sys('EMS BUS')), { preset: 'system=' + encodeURIComponent('EMS BUS') }));
+    out.push(K.collBlock('projects', K.projects.list().filter(sys('EMS BUS')), { preset: 'system=' + encodeURIComponent('EMS BUS') }));
     ['deals', 'parties', 'activities', 'inventory'].forEach(function (c) { out.push(K.collBlock(c, st(c).slice().reverse())); });
     out.push(taskBlock('EMS BUS'));
     return out;
@@ -182,9 +182,9 @@
 
   /* ---------------- OS / default ---------------- */
   function projectBlock(code) {
-    var ps = code ? st('projects').filter(sys(code)) : st('projects');
+    var ps = code ? K.projects.list().filter(sys(code)) : K.projects.list();
     return K.section(K.L(S.collections.projects.name) + ' (' + ps.length + ')', ps.length ? h('ul', { class: 'list' }, ps.map(function (p) {
-      var linked = K.tasks.list().filter(function (x) { return x.projectId === p.id && M.isOpen(x); });
+      var linked = K.projects.tasksFor(p.id).filter(M.isOpen);
       var step = p.nextAction || (linked.filter(function (x) { return typeof x.nextAction === 'string' && x.nextAction; })[0] || {}).nextAction;
       return h('li', null, h('a', { class: 'row', href: K.recHref('projects', p.id) }, h('span', { class: 'row-title', dir: 'auto' }, p.title),
         step ? h('span', { class: 'row-detail', dir: 'auto' }, t('next') + ': ' + step) : h('span', { class: 'row-detail' }, t('proj.nonext')),
@@ -218,7 +218,7 @@
 
   /* ---------------- detail-page extras ---------------- */
   K.extras.projects = function (p) {
-    var linked = K.tasks.list().filter(function (x) { return x.projectId === p.id; });
+    var linked = K.projects.tasksFor(p.id);
     var pf = C.projectFinance(p.id, st('transactions'), st('deals'));
     var fin = ['Actual', 'Forecast', 'Assumption'].filter(function (b) { return pf.tx[b]; });
     var deals = st('deals').filter(function (d) { return d.projectId === p.id; });
