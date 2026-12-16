@@ -31,7 +31,7 @@
       var r = replacements[i] || {}, credits = Number(r.credits), oldPoints = Number(r.oldGradePoints), newPoints = Number(r.newGradePoints);
       if (!(credits > 0) || !isFinite(credits) || !isFinite(oldPoints) || !isFinite(newPoints) ||
           oldPoints < 0 || newPoints < 0 || oldPoints > scaleMax || newPoints > scaleMax) return { error: 'bad-replacement' };
-      var key = String(r.courseId || '').trim();
+      var key = String(r.courseId || '').trim().toLocaleLowerCase();
       if (key && seen[key]) return { error: 'duplicate-replacement' };
       if (key) seen[key] = true;
       replacementCredits += credits;
