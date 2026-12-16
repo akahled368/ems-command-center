@@ -36,7 +36,7 @@ Official Notion API with an internal integration limited to the listed databases
 M0 only. iPhone PWAs cannot be assumed to run background sync or notifications; none are claimed.
 
 ## Testing
-Node: 36 tests (rules, audit trail, CRUD and delete rules, persistence across reopen, restore/undo, import safety, GPA and finance maths, basis separation, private modules, Arabic digits and search, i18n coverage, asset references, no network or markup injection, Guard compatibility and duplicate-rule parity). Guard: 59 unchanged. Browser (`tests/e2e/run.js`, 110 checks): iPhone 13 profile, full create/edit/delete flows in every module, reload and new-tab persistence, backup download, reset, restore, undo, import, every route, console errors, overflow, 44px targets, RTL/LTR, offline. Not tested: a physical iPhone, Safari engine, installed PWA behavior.
+Node: 40 tests (rules, audit trail, CRUD and delete rules, persistence across reopen and storage failures, restore/undo, import safety, GPA and finance maths, basis separation, private modules, Arabic digits and search, i18n coverage, asset references, no network or markup injection, Guard compatibility and duplicate-rule parity). Guard: 59 unchanged. Browser (`tests/e2e/run.js`, 110 checks): iPhone 13 profile, full create/edit/delete flows in every module, reload and new-tab persistence, backup download, reset, restore, undo, import, every route, console errors, overflow, 44px targets, RTL/LTR, offline. Not tested: a physical iPhone, Safari engine, installed PWA behavior.
 
 ## Known limitations
 Data is per browser; clearing site data erases it (export backups). No sync between devices. Mock data only on request. Dates use the device clock. Specialist modules are task lists plus truthful "planned" lists.

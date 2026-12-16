@@ -35,6 +35,9 @@
           else st.restore = { parsed: parsed, plan: E.store.planRestore(store.state, parsed) };
         } else st.plan = E.store.planImport(store.state, parsed);
         if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
+      }, function () {
+        st.plan = null; st.restore = null; st.flash = t('err.file-read');
+        if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
       });
     } });
     return h('label', { class: 'btn file' + (primary ? ' primary' : ''), 'data-mode': mode }, text, input);
@@ -85,7 +88,8 @@
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
           h('button', { class: 'btn', onclick: function () {
-            store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            var res = store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            if (res.error) { st.flash = t('err.' + res.error); K.render(); }
           } }, t('start.demo')))));
     } else {
       out.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
@@ -262,7 +266,11 @@
         counts.length ? h('p', { class: 'muted small' }, counts.join(' · ')) : K.empty(t('more.nodata')),
         h('p', { class: bad.length ? 'notice bad' : 'muted small' }, bad.length ? t('more.integrity.bad', { n: bad.length }) : t('more.integrity.ok')))),
       K.section(t('more.backup.title'), h('div', { class: 'panel' }, h('p', { class: 'muted' }, t('more.backup.body')), h('div', { class: 'stack' },
-        corrupt ? h('button', { class: 'btn', onclick: function () { K.download('ems-raw.json', store.raw()); } }, t('more.raw')) : [
+        corrupt ? h('button', { class: 'btn', onclick: function () {
+          var raw = store.raw();
+          if (raw === null) { st.flash = t('err.storage-unavailable'); K.render(); return; }
+          K.download('ems-raw.json', raw);
+        } }, t('more.raw')) : [
           h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', store.exportBackup()); } }, t('more.backup')),
           importControl(t('more.restore'), 'restore'), importControl(t('more.import'), 'import'),
           h('button', { class: 'btn', onclick: function () { K.download('tasks.json', store.exportGuardTasks()); } }, t('more.guard')),
@@ -276,7 +284,10 @@
   }
   function section2(corrupt) {
     return K.section(t('more.danger'), h('div', { class: 'panel' }, h('button', { class: 'btn danger', onclick: function () {
-      if (root.confirm(t('more.reset.confirm'))) store.reset();
+      if (root.confirm(t('more.reset.confirm'))) {
+        var res = store.reset();
+        if (res.error) { st.flash = t('err.' + res.error); K.render(); }
+      }
     } }, t('more.reset'))));
   }
 
@@ -335,7 +346,10 @@
     if (K.storage.volatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
     if (store.status === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
-    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { store.removeMock(); } }, t('demo.remove'))));
+    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () {
+      var res = store.removeMock();
+      if (res.error) { st.flash = t('err.' + res.error); render(); }
+    } }, t('demo.remove'))));
     if (st.flash) { banners.push(h('p', { class: 'notice flash', role: 'status' }, st.flash)); st.flash = ''; }
 
     doc.getElementById('app').replaceChildren(
