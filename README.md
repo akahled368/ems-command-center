@@ -28,7 +28,7 @@ Config: none required; see `.env.example` (reserved for Phase 5, empty by design
 
 ## Test
 ```
-node --test tests/*.test.js                      # app logic, archive review, calculations and data safety (41)
+node --test tests/*.test.js                      # app logic, archive review, calculations, data safety and bounded-context services (91)
 python3 -m unittest test_ems_tools test_ems_audit  # Handoff Guard, unchanged (59)
 ```
 Browser regression for iPhone and desktop sizes (needs Playwright): `(cd web && python3 -m http.server 8765) & node tests/e2e/run.js out/`.
