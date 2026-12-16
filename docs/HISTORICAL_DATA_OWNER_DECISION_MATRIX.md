@@ -1,6 +1,6 @@
 # EMS Archive Store — Owner Decisions & Execution Scope
 
-**Decision date:** 2026-12-16  
+**Decision date:** 2026-12-16
 **Status:** owner-confirmed foundation scope; inventory deliberately deferred.
 
 ## 1. Confirmed owner decisions
