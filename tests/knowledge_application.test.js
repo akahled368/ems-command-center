@@ -75,12 +75,15 @@ test('Knowledge UI, search and specialist views use the application service and 
   const sw = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
   assert.match(records, /K\.knowledge\.save\(input\)/);
   assert.match(records, /K\.knowledge\.list\(\)/);
-  assert.match(app, /K\\.search\\.documents\\(\\)/);
+  assert.ok(app.includes('K.search.documents()'));
+  assert.ok(search.includes("coll === 'notes' ? knowledge.list() :"));
   assert.match(search, /coll === 'notes' \\? knowledge\\.list\\(\\)/);
   assert.match(modules, /K\.knowledge\.list\(\)/);
   assert.doesNotMatch(modules, /st\(['"]notes['"]\)/);
-  assert.match(index, /js\/application\/knowledge\.js/);
-  assert.match(sw, /js\\/application\\/knowledge\\.js/);
+  assert.ok(index.includes('js/application/knowledge.js'));
+  assert.ok(sw.includes('js/application/knowledge.js'));
+  assert.ok(index.includes('js/application/search.js'));
+  assert.ok(sw.includes('js/application/search.js'));
   assert.match(index, /js\\/application\\/search\\.js/);
   assert.match(sw, /js\\/application\\/search\\.js/);
 });
