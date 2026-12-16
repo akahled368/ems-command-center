@@ -59,7 +59,8 @@
     return privacySensitive.indexOf(item.privacyClass || 'unknown') >= 0 ||
       item.reviewStatus === 'needs_privacy_review';
   }
-  function canShowContent(item) { return !needsExplicitPreview(item) || !!revealed[item.id]; }
+  function canShowMetadata(item) { return !needsExplicitPreview(item) || !!revealed[item.id]; }
+  function canShowContent(item) { return canShowMetadata(item); }
   function filtered(filters) {
     filters = filters || {};
     return records.filter(function (item) {
@@ -146,6 +147,7 @@
     countBy: countBy,
     visibleInGeneral: visibleInGeneral,
     needsExplicitPreview: needsExplicitPreview,
+    canShowMetadata: canShowMetadata,
     canShowContent: canShowContent,
     mailboxThreads: mailboxThreads,
     audit: function () { return audit.slice(); },

@@ -96,7 +96,7 @@
       [label('domain'), item.domainTags.join(', ')], [label('system'), item.systemCodes.join(', ')],
       [label('privacy'), optionLabel(item.privacyClass)], [label('review'), optionLabel(item.reviewStatus)]
     ];
-    if (item.originalIdentifier) rows.push([label('original.id'), item.originalIdentifier]);
+    if (item.originalIdentifier && data.canShowMetadata(item)) rows.push([label('original.id'), item.originalIdentifier]);
     var relationships = item.relationshipRefs && item.relationshipRefs.length
       ? item.relationshipRefs.map(function (relatedId) {
         var related = data.record(relatedId);
@@ -148,7 +148,7 @@
         return K.section(threadPreviewAllowed ? thread.subject : label('restricted.title'),
           thread.messages.map(function (item) {
             var duplicate = item.issueCode === 'duplicate-id';
-            var metadataVisible = data.visibleInGeneral(item);
+            var metadataVisible = data.canShowMetadata(item);
             return h('article', { class: 'panel mailbox-message' },
               h('div', { class: 'row-meta' }, statusBadge(item.direction), statusBadge(item.mailboxStatus),
                 privacyBadge(item.privacyClass), duplicate ? K.badge(label('duplicate.warning'), 'bad') : null),

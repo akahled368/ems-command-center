@@ -20,10 +20,13 @@ test('restricted and unclassified content is hidden until explicit preview autho
   const item = review.record('demo-hum-private-001');
   assert.strictEqual(review.visibleInGeneral(item), false);
   assert.strictEqual(review.canShowContent(item), false);
+  assert.strictEqual(review.canShowMetadata(item), false);
   assert.deepStrictEqual(review.authorizePreview(item.id, false), { error: 'explicit-review-required' });
   assert.strictEqual(review.canShowContent(item), false);
+  assert.strictEqual(review.canShowMetadata(item), false);
   assert.strictEqual(review.authorizePreview(item.id, true).ok, true);
   assert.strictEqual(review.canShowContent(item), true);
+  assert.strictEqual(review.canShowMetadata(item), true);
 });
 
 test('review decisions append before/after events without storing content in audit', () => {
