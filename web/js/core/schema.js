@@ -19,7 +19,13 @@
     'Income': ['إيراد', 'Income'], 'Expense': ['مصروف', 'Expense'],
     'Actual': ['فعلي', 'Actual'], 'Forecast': ['متوقع', 'Forecast'], 'Assumption': ['افتراض', 'Assumption'],
     'Idea': ['فكرة', 'Idea'], 'Research': ['بحث', 'Research'], 'Source': ['مصدر', 'Source'], 'Lesson': ['درس', 'Lesson'],
-    '1': ['1 - ضعيف', '1 - weak'], '2': ['2', '2'], '3': ['3', '3'], '4': ['4', '4'], '5': ['5 - ممتاز', '5 - strong']
+    '1': ['1 - ضعيف', '1 - weak'], '2': ['2', '2'], '3': ['3', '3'], '4': ['4', '4'], '5': ['5 - ممتاز', '5 - strong'],
+    'Manual': ['يدوي', 'Manual'], 'Email': ['بريد إلكتروني', 'Email'], 'ChatGPT': ['ChatGPT', 'ChatGPT'],
+    'Claude': ['Claude', 'Claude'], 'Grok': ['Grok', 'Grok'], 'Copilot': ['Copilot', 'Copilot'],
+    'Incoming': ['وارد', 'Incoming'], 'Outgoing': ['صادر', 'Outgoing'],
+    'New': ['جديدة', 'New'], 'Triaged': ['تم فرزها', 'Triaged'], 'Waiting': ['في الانتظار', 'Waiting'],
+    'Actioned': ['تم اتخاذ إجراء', 'Actioned'], 'Archived': ['مؤرشفة', 'Archived'], 'Conflict': ['تعارض', 'Conflict'],
+    'Personal': ['شخصي', 'Personal'], 'Sensitive': ['حساس', 'Sensitive'], 'Restricted': ['مقيّد', 'Restricted'], 'Public': ['عام', 'Public']
   };
   var SYSTEMS = ['EMS ALL', 'EMS OS', 'EMS ACA', 'EMS BUS', 'EMS FIN', 'EMS HUM', 'EMS INT', 'EMS NBL'];
   function sel(list) { return list; }
