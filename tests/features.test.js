@@ -90,6 +90,68 @@ test('restore replaces everything, shows what is removed, and can be undone once
   assert.strictEqual(s.state.tasks.length, 1);
 });
 
+test('undo storage failures preserve the current restore and keep its undo copy', () => {
+  const mem = E.store.memoryStorage();
+  let failMain = false, failUndoRemoval = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem(key, value) {
+      if (failMain && key === E.store.KEY) throw new Error('quota');
+      mem.setItem(key, value);
+    },
+    removeItem(key) {
+      if (failUndoRemoval && key === E.store.PREV) throw new Error('denied');
+      mem.removeItem(key);
+    }
+  };
+  const src = mk();
+  ok(src.saveRecord('courses', { title: 'Backup course' }));
+  const s = mk(storage);
+  ok(s.saveRecord('courses', { title: 'Current course' }));
+  ok(s.restoreAll(E.store.parseImport(src.exportBackup(), NOW)));
+  const current = JSON.parse(mem.getItem(E.store.KEY));
+  const undo = mem.getItem(E.store.PREV);
+  failMain = true;
+  assert.deepStrictEqual(s.undoImport(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, current);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), current);
+  assert.strictEqual(mem.getItem(E.store.PREV), undo);
+  failMain = false;
+  failUndoRemoval = true;
+  assert.deepStrictEqual(s.undoImport(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, current);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), current);
+  assert.strictEqual(mem.getItem(E.store.PREV), undo);
+  failUndoRemoval = false;
+  ok(s.undoImport());
+  assert.deepStrictEqual(s.state.courses.map((c) => c.title), ['Current course']);
+});
+
+test('a failed reset keeps the in-memory data and the saved data', () => {
+  const mem = E.store.memoryStorage();
+  let failKeyRemoval = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem: mem.setItem.bind(mem),
+    removeItem(key) {
+      if (failKeyRemoval && key === E.store.KEY) throw new Error('denied');
+      mem.removeItem(key);
+    }
+  };
+  const s = mk(storage);
+  ok(s.saveRecord('courses', { title: 'Keep me' }));
+  mem.setItem(E.store.PREV, 'older-undo');
+  const before = JSON.parse(mem.getItem(E.store.KEY));
+  let notified = 0;
+  s.onChange(() => { notified++; });
+  failKeyRemoval = true;
+  assert.deepStrictEqual(s.reset(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, before);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), before);
+  assert.strictEqual(mem.getItem(E.store.PREV), 'older-undo');
+  assert.strictEqual(notified, 0);
+});
+
 test('restore and import refuse files that would break relationships or are the wrong kind', () => {
   const s = mk();
   const broken = JSON.stringify({ schema: E.store.SCHEMA, tasks: [], assessments: [{ title: 'Q', courseId: 'missing', score: 1, maxScore: 2 }] });
