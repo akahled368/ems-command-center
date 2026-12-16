@@ -294,6 +294,8 @@
         var prev, current;
         try { prev = storage.getItem(PREV); current = storage.getItem(KEY); } catch (e) { status = 'unavailable'; return { error: 'storage-unavailable' }; }
         if (!prev) return { error: 'none' };
+        /* A damaged undo copy must never overwrite good data. */
+        try { var d = JSON.parse(prev); if (!d || !Array.isArray(d.tasks)) throw new Error('shape'); } catch (e) { return { error: 'storage-corrupt' }; }
         try {
           storage.setItem(KEY, prev);
           storage.removeItem(PREV);
