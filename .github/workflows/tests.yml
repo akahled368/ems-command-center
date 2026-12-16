@@ -24,6 +24,8 @@ jobs:
           python-version: "3.12"
       - name: Node tests
         run: node --test tests/*.test.js
+      - name: Synthetic platform benchmark
+        run: node tools/benchmark_platform.js
       - name: Handoff Guard tests
         run: python -m unittest test_ems_tools test_ems_audit
       - name: Historical ingestion dry-run tests (if present)
