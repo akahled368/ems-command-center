@@ -15,7 +15,7 @@
     return h('div', { class: 'stat' }, h('span', { class: 'stat-l' }, label), h('strong', { class: 'stat-v' }, K.bdi(value)), sub ? h('span', { class: 'muted small' }, sub) : null);
   }
   function taskBlock(code, id) {
-    var mine = st('tasks').filter(function (x) { return x.system === code && M.isOpen(x); });
+    var mine = K.tasks.list().filter(function (x) { return x.system === code && M.isOpen(x); });
     return K.section(t('tasks.title') + ' (' + mine.length + ')', K.recListTasks(mine), K.btnLink('#/new?system=' + encodeURIComponent(code), t('tasks.new'), 'small'));
   }
   function basisBadge(b) { return K.badge(K.opt(b), b === 'Actual' ? 'ok' : 'warn'); }
@@ -184,7 +184,7 @@
   function projectBlock(code) {
     var ps = code ? st('projects').filter(sys(code)) : st('projects');
     return K.section(K.L(S.collections.projects.name) + ' (' + ps.length + ')', ps.length ? h('ul', { class: 'list' }, ps.map(function (p) {
-      var linked = st('tasks').filter(function (x) { return x.projectId === p.id && M.isOpen(x); });
+      var linked = K.tasks.list().filter(function (x) { return x.projectId === p.id && M.isOpen(x); });
       var step = p.nextAction || (linked.filter(function (x) { return typeof x.nextAction === 'string' && x.nextAction; })[0] || {}).nextAction;
       return h('li', null, h('a', { class: 'row', href: K.recHref('projects', p.id) }, h('span', { class: 'row-title', dir: 'auto' }, p.title),
         step ? h('span', { class: 'row-detail', dir: 'auto' }, t('next') + ': ' + step) : h('span', { class: 'row-detail' }, t('proj.nonext')),
@@ -193,8 +193,8 @@
   }
   K.projectBlock = projectBlock;
   K.modules.os = function () {
-    var today = K.today(), c = M.cockpit(st('tasks'), today), dups = C.duplicateTasks(st('tasks'));
-    var noNext = st('tasks').filter(function (x) { return x.status === 'In progress' && !x.nextAction; });
+    var today = K.today(), c = M.cockpit(K.tasks.list(), today), dups = C.duplicateTasks(K.tasks.list());
+    var noNext = K.tasks.list().filter(function (x) { return x.status === 'In progress' && !x.nextAction; });
     var issues = [];
     if (c.p1Active > 3) issues.push(t('os.p1', { n: c.p1Active }));
     if (c.overdue.length) issues.push(t('os.overdue', { n: c.overdue.length }));
@@ -218,7 +218,7 @@
 
   /* ---------------- detail-page extras ---------------- */
   K.extras.projects = function (p) {
-    var linked = st('tasks').filter(function (x) { return x.projectId === p.id; });
+    var linked = K.tasks.list().filter(function (x) { return x.projectId === p.id; });
     var pf = C.projectFinance(p.id, st('transactions'), st('deals'));
     var fin = ['Actual', 'Forecast', 'Assumption'].filter(function (b) { return pf.tx[b]; });
     var deals = st('deals').filter(function (d) { return d.projectId === p.id; });
