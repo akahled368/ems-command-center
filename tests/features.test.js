@@ -193,6 +193,23 @@ test('GPA replacement adjusts quality points without double-counting repeated cr
   assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [], 0, 3.2, 4).needed, null);
 });
 
+test('home performance counts recent audit transitions and current workload accurately', () => {
+  const tasks = [
+    { status: 'In progress', blocker: 'Waiting for input', due: '2026-12-14' },
+    { status: 'Not started', blocker: '', due: '' },
+    { status: 'Done', blocker: '', due: '' }
+  ];
+  const audit = [
+    { at: '2026-12-15T09:00:00.000Z', action: 'create', coll: 'tasks' },
+    { at: '2026-12-13T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'In progress', after: 'Done' }] },
+    { at: '2026-12-12T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'Done', after: 'In progress' }] },
+    { at: '2026-12-01T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'In progress', after: 'Done' }] },
+    { at: 'not-a-date', action: 'create', coll: 'tasks' }
+  ];
+  const p = E.calc.taskPerformance(tasks, audit, TODAY);
+  assert.deepStrictEqual(p, { created7d: 1, started7d: 1, completed7d: 1, reopened7d: 1, open: 2, active: 1, blocked: 1, overdue: 1, doneTotal: 1 });
+});
+
 test('study priorities explain themselves and rank deterministically', () => {
   const s = mk();
   const c1 = ok(s.saveRecord('courses', { title: 'Soon' })), c2 = ok(s.saveRecord('courses', { title: 'Quiet' }));
