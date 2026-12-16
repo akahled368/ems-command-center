@@ -1,0 +1,28 @@
+/* Stable persistence port. The legacy store remains the adapter in Stage 1. */
+(function (root) {
+  'use strict';
+  var E = root.EMS = root.EMS || {};
+  var METHODS = [
+    'load','onChange','find','raw','bytes','integrity','saveTask','saveRecord',
+    'removeRecord','setFocus','toggleHabit','recordQuiz','applyImport','restoreAll',
+    'hasUndo','undoImport','removeMock','exportBackup','exportGuardTasks','reset'
+  ];
+  function createRepository(adapter) {
+    if (!adapter) throw new TypeError('repository-adapter-required');
+    METHODS.forEach(function (name) {
+      if (typeof adapter[name] !== 'function') throw new TypeError('repository-method-required:' + name);
+    });
+    var port = {};
+    METHODS.forEach(function (name) {
+      port[name] = function () { return adapter[name].apply(adapter, arguments); };
+    });
+    Object.defineProperties(port, {
+      state: { enumerable: true, get: function () { return adapter.state; } },
+      status: { enumerable: true, get: function () { return adapter.status; } }
+    });
+    return Object.freeze(port);
+  }
+  E.platform = E.platform || {};
+  E.platform.createRepository = createRepository;
+  E.platform.REPOSITORY_METHODS = METHODS.slice();
+})(typeof window !== 'undefined' ? window : globalThis);
