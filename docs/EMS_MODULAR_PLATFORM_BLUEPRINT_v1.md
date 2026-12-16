@@ -1,7 +1,7 @@
 # EMS Modular Platform Blueprint v1.0
 
-**Status:** Owner direction translated into an implementation blueprint; implementation not yet approved beyond this isolated foundation branch.  
-**Date:** 2026-12-16  
+**Status:** Owner direction translated into an implementation blueprint; implementation not yet approved beyond this isolated foundation branch.
+**Date:** 2026-12-16
 **Baseline:** `feature/archive-store-import-review` at `0fa02253272c4f16cd073fa8dc45b65d8c0023a4`
 
 ## 1. Architecture decision
