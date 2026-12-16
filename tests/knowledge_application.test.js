@@ -44,6 +44,13 @@ test('Knowledge service supports CRUD and filters by kind, tag, project, course 
   assert.equal(f.knowledge.find(f.second.id), null);
 });
 
+test('Knowledge source register orders source and research records by source date', () => {
+  const f = fixture();
+  const older = f.knowledge.save({ title: 'Older research', kind: 'Research', sourceDate: '2025-02-01', source: 'Archive' }).record;
+  const undated = f.knowledge.save({ title: 'Undated source', kind: 'Source' }).record;
+  assert.deepEqual(f.knowledge.sourcesByDate().map(x => x.id), [f.first.id, older.id, f.third.id, undated.id]);
+});
+
 test('Knowledge source-quality report identifies missing provenance fields', () => {
   const f = fixture();
   assert.deepEqual(f.knowledge.sourceQuality(), { total: 2, missingSource: 1, missingSourceDate: 1 });
