@@ -1,0 +1,173 @@
+# Claude Handoff — EMS Command Center Consolidation
+
+**Snapshot date:** 2026-12-16 (Africa/Cairo)  
+**Repository:** https://github.com/akahled368/ems-command-center  
+**Canonical integration PR:** https://github.com/akahled368/ems-command-center/pull/26  
+**Integration branch:** `integration/ems-command-center-phase-1-10`  
+**Current branch HEAD at snapshot:** `90f7e78655afc96fe5311066d083f180a5dfc415`  
+**Validated source HEAD:** `a491cb0f40f0da0d2ca048b14263a6778bfef973`  
+**Integration base:** `feature/specialist-workspaces-boundary` at `56338d328defcdaf9dbf4ed521f3bacbae7868af`  
+**Owner boundary:** no merge to `main`, no deployment, no production data, no live sync, no schema migration, and no permission changes without explicit owner approval.
+
+> This document is the handoff index, not a claim that every outstanding branch has already been reconciled. Read it before touching code. GitHub branch/PR state is authoritative for code; the linked Notion pages are the context and decision record.
+
+## 1. Immediate mission
+
+Consolidate the existing work from Claude, ChatGPT, and GitHub/Copilot contributors into one coherent, reviewed code line. Do not rebuild the application. First inspect the current integration branch and every outstanding branch listed below, identify unique commits and behavior, resolve overlaps, and then implement only missing work.
+
+The target is a single reviewable integration line. The existing PR #26 is the current candidate; it is still Draft. Do not merge it into `main`.
+
+## 2. Repository state and ownership map
+
+### Current integration candidate
+
+- PR #26: https://github.com/akahled368/ems-command-center/pull/26
+- Head branch: `integration/ems-command-center-phase-1-10`
+- Current head: `90f7e78655afc96fe5311066d083f180a5dfc415`
+- Base: `feature/specialist-workspaces-boundary`
+- Combined validation was run on source head `a491cb0f40f0da0d2ca048b14263a6778bfef973`: 91/91 Node tests passed; benchmark integrity passed at 50/200/500 synthetic records; Handoff Guard 59 checks; Archive Store 38 + 16 tests; Python compilation and whitespace checks passed. GitHub Actions push run 49824005801 and pull_request run 49824018557 succeeded.
+- The only later source-branch commits were workflow branch-filter configuration and a README test-count documentation update; current HEAD is later than the validated source HEAD. Re-run the complete workflow on the current HEAD before calling the snapshot fully revalidated.
+- PR #26 is open, Draft, not merged.
+
+### Claude Phase 2 baseline
+
+- Claude's report is in the Notion Mailbox as **MSG-20261216-001 — EMS Command Center Phase 2: review request**.
+- Claude reported branch `feature/command-center-phase-2`, commit `4bab35487664b53b20fea4981e5ea2fde1e9d003`, 36 files relative to main.
+- Claude described the original dependency-free Arabic-first RTL PWA, ACA/BUS/FIN/HUM/Knowledge/INT/OS modules, CRUD, localStorage, backup/restore/import preview, audit trail, integrity checks, mock-data labels, and private HUM handling.
+- Claude reported sandbox evidence: 36 Node tests, Handoff Guard 59, and Playwright 110/110 at iPhone 13 viewport. These are Claude's reported baseline results, not a claim of physical iPhone/Safari/PWA testing. No physical device test is recorded.
+- Claude explicitly listed not-built items: Game Series/Game Theory Lab, health module, reviews/goals/metrics/risks views, and in-app Guard audit report. Do not assume these are part of current scope.
+- Claude said no Notion sync, API keys, notifications, or background sync; M0 manual hybrid only.
+- The Phase 2 branch is an ancestor of the current integration stack. Do not re-import or recreate its application features.
+
+### Stacked feature PRs
+
+These are stacked in order and are already in the ancestry of the integration candidate, except where noted:
+
+| PR | Branch / stage | State | What it contains |
+|---|---|---|---|
+| #3 | `feature/historical-ingestion-readiness` | Open, non-draft | Isolated historical-ingestion readiness prototype and decision docs; dry-run only, no real data ingestion |
+| #5 | `feature/archive-store-import-review` | Open, Draft | Archive Store model, contracts, source adapters and import-review foundation |
+| #6 | `copilot/archive-store-import-review-ui` → archive-store branch | Merged into feature branch only | Import Review UI; merge commit `0fa02253272c4f16cd073fa8dc45b65d8c0023a4`; not merged to main |
+| #8 | `feature/modular-platform-foundation` | Open, Draft | Repository port, application composition root, storage/preferences adapters |
+| #9 | `feature/modular-platform-reliability` | Open, Draft | Synthetic scale/reliability baseline |
+| #11 | `feature/tasks-bounded-context` | Open, Draft | Tasks application boundary and repository query port |
+| #13 | `feature/projects-bounded-context` | Open, Draft | Projects application boundary |
+| #15 | `feature/decisions-governance-bounded-context` | Open, Draft | Decisions/governance service |
+| #17 | `feature/knowledge-research-bounded-context` | Open, Draft | Knowledge & Research service |
+| #19 | `feature/mailbox-handoffs-bounded-context` | Open, Draft | Internal Mailbox/Handoffs workflow; no external mail sync |
+| #21 | `feature/search-indexing-bounded-context` | Open, Draft | Privacy-aware search service |
+| #23 | `feature/audit-recovery-bounded-context` | Open, Draft | Audit, backup, import/restore and undo service boundary |
+| #25 | `feature/specialist-workspaces-boundary` | Open, Draft | Read-only specialist workspace projections |
+| #26 | `integration/ems-command-center-phase-1-10` | Open, Draft | Combined integration candidate plus initial persistence safeguards |
+
+PR #1 and PR #2 are separate from this stack:
+- PR #1: https://github.com/akahled368/ems-command-center/pull/1 — original storage failure fix, open against `feature/command-center-phase-2`. Its initial safeguards were carried into PR #26, but several other persistence branches contain additional unique commits (see section 4).
+- PR #2: https://github.com/akahled368/ems-command-center/pull/2 — architecture assessment proposal only. It is not implementation approval. Review the proposal; do not implement IndexedDB or a new schema without owner approval.
+
+## 3. What the integration candidate already implements
+
+- Phase 2 core application and existing specialist modules.
+- Archive Store model/contracts and Import Review UI.
+- Modular platform foundation and repository boundary.
+- Reliability benchmark and platform integrity checks.
+- Tasks, Projects, Decisions/Governance, Knowledge/Research, Mailbox/Handoffs, Search, Audit/Recovery, Specialist Workspace read-model boundaries.
+- Initial persistence failure handling carried into the combined branch.
+- Search excludes schema-private/hidden collections; Mailbox is private and excluded from global search. HUM remains under existing private classification. Workspace service is a read-model boundary only, not authorization or encryption.
+- Existing storage key/schema version and backup envelope were preserved by the stage work. No migration or production data import was performed.
+
+## 4. IMPORTANT: unintegrated persistence branches — inspect before changing anything
+
+GitHub currently has several additional persistence branches whose commits are NOT all in PR #26. They overlap in files and may represent sequential reviews/fixes. Do not cherry-pick all of them or reimplement the same work.
+
+| Branch | Commits not in integration at snapshot | Distinctive content |
+|---|---:|---|
+| `fix/store-persistence-failure` | 1 | PR #1 initial storage-failure fix; its basic safeguards were manually carried into integration |
+| `fix/persistence-consolidated` | 2 | Adds README/architecture limit disclosures, 40-test baseline, persistence regression tests, improved failed-save/undo behavior |
+| `fix/persistence-failure-consolidated` | 8 | Adds more detailed undo snapshot validation, further persistence tests, failure handling and CI workflow |
+| `fix/persistence-failure-handling` | 1 | Adds 14 more regression tests (50 total on that branch), user-visible storage-write errors, and broader UI handling for habits/quizzes |
+| `docs/scalable-architecture-assessment` | 1 | Separate 252-line architecture proposal; no implementation |
+
+The three persistence consolidation branches diverge from the integration branch. Their changes overlap `web/js/core/store.js`, `web/js/ui/app.js`, `web/js/ui/modules.js`, `web/js/core/i18n.js`, tests, README and docs. This is the highest-priority reconciliation item.
+
+**Required persistence reconciliation procedure:**
+1. Fetch full diffs for all three consolidation branches against the integration head.
+2. Read every changed function and test, not only commit titles.
+3. Build a behavior matrix: failed normal save; failed import/restore; failed undo; malformed undo snapshot; failed reset; failed mock removal; habit toggle; quiz result; file-read error; rollback failure; listener notification; in-memory vs persisted state.
+4. Identify the strongest correct implementation and its test coverage. Note error-code differences (`storage-unavailable` vs `storage-write`) and standardize deliberately, not accidentally.
+5. Preserve every useful unique regression test. Add missing tests for uncovered paths.
+6. Integrate the chosen behavior once into a new reconciliation commit on the integration branch (or a clearly named child branch/PR). Do not duplicate parallel fixes.
+7. Re-run the entire CI suite on the final exact head and update PR #26 and this document with exact SHA/run IDs.
+8. Do not close the original PRs/branches until the owner approves the disposition.
+
+## 5. Other work that must not be duplicated
+
+- PR #3 historical-ingestion prototype is dry-run/readiness work, not an operational ingestion pipeline. No real historical package or live source has been imported.
+- PR #5/#6 Archive Store and Import Review are already ancestors of the integration line. PR #6 is merged only into the feature base, not main.
+- PR #2 architecture assessment is a proposal. IndexedDB, asynchronous storage, large-scale pagination, or schema changes are not approved merely because they appear in the proposal.
+- Handoff Guard v0.1.1 branch `feature/import-handoff-guard-v0.1.1` is already an ancestor/equivalent of the base; do not recreate or overwrite it.
+- Do not add external mail/Notion sync to the internal Mailbox. The Notion Agent Mailbox is a manual asynchronous relay, not live sync.
+- Do not create a second global search engine, audit store, task system, or workspace layer.
+- Do not reclassify HUM data or claim encryption/authentication.
+
+## 6. Validation and release status
+
+Verified on the integration source head `a491cb0f40f0da0d2ca048b14263a6778bfef973`:
+- 91/91 Node tests passed.
+- Synthetic benchmark at 50, 200 and 500 records; integrity passed at each size.
+- Handoff Guard: 59 checks.
+- Archive Store: 38 model/adapter tests + 16 foundation tests.
+- Python compilation and whitespace check passed.
+- GitHub Actions run 49824005801 (push) and 49824018557 (pull_request) succeeded.
+
+Not verified:
+- Current exact HEAD `90f7e78655afc96fe5311066d083f180a5dfc415` after the final README-only update: rerun CI to establish exact-head validation.
+- Physical iPhone/Safari, installed PWA, offline/reload behavior on real device.
+- Browser E2E on the fully integrated final branch. Claude's 110/110 report was on the Phase 2 sandbox baseline and must not be represented as integrated-branch E2E.
+- Production readiness, multi-device sync, cloud backup, Notion sync, background jobs, or deployment.
+
+## 7. Claude's bounded execution assignment
+
+**Phase A — audit first (no edits initially):**
+- Inspect the current integration branch at the exact HEAD above.
+- Inspect PR #1, PR #2, PR #3/#5/#6 and PR #8–#26, plus all branches in section 4.
+- Produce a concise overlap matrix: source branch/PR → unique changes → already present? → missing behavior/tests → recommended disposition.
+- Verify the 91-test claim and rerun CI on the current integration HEAD.
+- Report any discrepancy between Claude's original Phase 2 report and the current integrated code.
+
+**Phase B — consolidate once:**
+- Reconcile the three persistence branches according to section 4.
+- Keep the result on the existing integration line or one child branch targeting it. Do not create another competing "final" branch.
+- Do not implement new product modules or architecture proposals during consolidation.
+- Preserve existing app behavior and all useful tests. No schema migration or IndexedDB change.
+
+**Phase C — final validation and handback:**
+- Run all CI, Node, Guard, Archive Store, benchmark, compile and whitespace checks on exact final SHA.
+- Run the existing Playwright suite against the integrated branch if the environment supports it; clearly state if not.
+- Report physical iPhone testing as outstanding unless actually performed on a physical device.
+- Update PR #26 description and this handoff with exact commit SHA, run IDs, test counts, conflicts, and limitations.
+- Provide one recommended next action, not a broad wishlist.
+
+## 8. Operating rules
+
+- Work from `integration/ems-command-center-phase-1-10`, not `main`.
+- Do not create a second integration branch unless the current one is technically unusable; if so, explain and request owner approval.
+- Do not cherry-pick by commit title alone. Inspect patches and tests.
+- Do not close, merge, rebase, retarget, delete, or archive existing PRs/branches without owner approval.
+- Do not merge to `main`, deploy, enable GitHub Pages, alter permissions, add secrets, or connect external services.
+- Do not use production/personal data. Use synthetic fixtures only.
+- Do not claim tests passed unless the exact final commit has a completed successful run.
+- Keep all work auditable: small commits, PR updates, test evidence, and clear separation between verified facts, proposals, and blockers.
+- If time is limited, finish the audit matrix and exact-head CI first. Never rush a risky merge to meet a time limit.
+
+## 9. Canonical Notion context
+
+- Master inventory / integration record: https://app.notion.com/p/438260ec38d8815a899bc101e1861ccf
+- Agent mailbox (read MSG-20261216-001 and append your reply as a new message): https://app.notion.com/p/418260ec38d881ada681db7f00f289ed
+- Claude Phase 2 review report: MSG-20261216-001 in the mailbox.
+- Agent Operating Guide v0.0.6: https://app.notion.com/p/413260ec38d88170a5e0f6440f1ad0d9
+- EMS AI Integration Charter: https://app.notion.com/p/413260ec38d881cebdebee9716506e45
+- EMS AI Integration Runbook: https://app.notion.com/p/413260ec38d8810ca60ce9c4680d0778
+- Claude engineering work order: https://app.notion.com/p/420260ec38d88190abccf5f004a04b91
+- Handoff Guard operating manual: https://app.notion.com/p/420260ec38d88112a332f855c099f83d
+
+**Reply protocol:** append a new Notion Mailbox message citing MSG-20261216-001. Do not edit or delete prior messages. State exact files/commits/tests changed, what was not changed, and any owner decision required.
