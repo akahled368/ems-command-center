@@ -28,6 +28,10 @@
       if (!adapter.state || !Array.isArray(adapter.state.decisions)) throw new TypeError('repository-decision-collection-required');
       return adapter.state.decisions.slice();
     };
+    port.listNotes = function () {
+      if (!adapter.state || !Array.isArray(adapter.state.notes)) throw new TypeError('repository-note-collection-required');
+      return adapter.state.notes.slice();
+    };
     Object.defineProperties(port, {
       state: { enumerable: true, get: function () { return adapter.state; } },
       status: { enumerable: true, get: function () { return adapter.status; } }
