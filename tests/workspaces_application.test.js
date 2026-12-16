@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 require('../web/js/core/model.js');
 require('../web/js/core/schema.js');
 require('../web/js/core/store.js');
@@ -44,4 +46,14 @@ test('task projections preserve existing system filters and detached values', ()
   assert.equal(rows.length, 1);
   rows[0].title = 'Tampered';
   assert.equal(f.app.repository.state.tasks[0].title, 'ACA task');
+});
+
+test('specialist workspace UI delegates collection reads to the workspace service', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../web/js/ui/modules.js'), 'utf8');
+  const index = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(__dirname, '../web/sw.js'), 'utf8');
+  assert.ok(source.includes('K.workspaces.list(c)'));
+  assert.ok(!source.includes('return store.state[c]'));
+  assert.ok(index.includes('js/application/workspaces.js'));
+  assert.ok(sw.includes('js/application/workspaces.js'));
 });
