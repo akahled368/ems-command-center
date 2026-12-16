@@ -20,7 +20,7 @@ h3 { font-size: .9rem; color: var(--muted); margin: 1rem 0 .25rem; }
 .brand { text-decoration: none; color: var(--text); display: flex; gap: 8px; align-items: baseline; min-height: 44px; align-items: center; }
 .brand strong { color: var(--accent); letter-spacing: 2px; }
 main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(96px + env(safe-area-inset-bottom)); outline: none; }
-.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; display: grid; grid-template-columns: repeat(5, 1fr);
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; font-size: .72rem;
   color: var(--muted); text-decoration: none; gap: 2px; }
@@ -100,6 +100,20 @@ dl dd { margin: 0 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .tbl th, .tbl td { text-align: start; padding: 8px 6px; border-bottom: 1px solid var(--line); }
 .tbl th { color: var(--muted); font-weight: 600; font-size: .8rem; }
 .over { color: var(--bad); font-weight: 700; }
+.archive-grid, .archive-filters { gap: 8px; }
+.archive-grid > .block { margin-top: 12px; min-width: 0; }
+.archive-grid .block-head { align-items: flex-start; }
+.archive-metadata { display: grid; grid-template-columns: minmax(100px, .7fr) minmax(0, 1.3fr); gap: 0 12px; }
+.archive-confirm { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.archive-confirm input { width: 44px; min-width: 44px; min-height: 44px; margin: 0; }
+.mailbox-message { min-width: 0; }
+.archive-audit { padding-inline-start: 1.25rem; }
+.archive-audit .panel { overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .tabs a { font-size: .64rem; }
+  .tabs svg { width: 18px; height: 18px; }
+  .archive-metadata { grid-template-columns: 1fr; }
+}
 .quiz-q { font-size: 1.15rem; font-weight: 600; margin: 0 0 12px; }
 .quiz-a { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; white-space: pre-wrap; }
 details { margin: 8px 0 12px; }

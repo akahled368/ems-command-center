@@ -14,6 +14,7 @@ backend, no secrets. Data lives only in the browser on the device and moves in a
 - **HUM:** habits with daily check, goals, skills (self-rated until you attach evidence). Private: hidden from Home and global search.
 - **Knowledge / INT:** notes, ideas, lessons, research and sources (source and date flagged when missing), linked to projects and courses, searchable.
 - **OS:** priority-conflict checks (P1 overload, overdue, missing next action, duplicate tasks using the Handoff Guard rule).
+- **Import Review:** isolated synthetic-only archive queue, record review decisions, privacy-gated previews, mailbox duplicate-ID conflicts and an in-memory audit trail. Privacy controls are client-side only; this prototype does not import or export archive data.
 - **Data safety:** local storage only, full backup, restore with preview, merge-import with preview, one-step undo of the last import/restore, link-integrity check, Handoff Guard `tasks.json` import/export.
 - Arabic/English, RTL/LTR, offline app shell. Demo data is labelled "mock", used for figures only when no real data exists, and removable.
 
@@ -27,10 +28,10 @@ Config: none required; see `.env.example` (reserved for Phase 5, empty by design
 
 ## Test
 ```
-node --test tests/*.test.js                      # app logic, calculations, data safety, Guard compatibility (36)
+node --test tests/*.test.js                      # app logic, archive review, calculations and data safety (41)
 python3 -m unittest test_ems_tools test_ems_audit  # Handoff Guard, unchanged (59)
 ```
-Browser test at iPhone size (110 checks, needs Playwright): `(cd web && python3 -m http.server 8765) & node tests/e2e/run.js out/`.
+Browser regression for iPhone and desktop sizes (needs Playwright): `(cd web && python3 -m http.server 8765) & node tests/e2e/run.js out/`.
 
 ## Layout
 `web/` the app · `tests/` Node tests · `tools/` icon and preview scripts · `docs/` architecture ·

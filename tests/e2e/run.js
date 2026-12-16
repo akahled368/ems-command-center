@@ -1,5 +1,5 @@
 'use strict';
-/* Browser test at iPhone size. Needs Playwright (not part of the app) and a static server for web/.
+/* Browser test at iPhone and desktop sizes. Needs Playwright (not part of the app) and a static server for web/.
  *   (cd web && python3 -m http.server 8765) &   node tests/e2e/run.js [outDir]
  * Writes screenshots to outDir (default: ./e2e-out). Exit code 1 if any check fails. */
 const { chromium, devices } = require('playwright');
@@ -163,8 +163,53 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await nav('more');
   const integ = await text(); check('link check passes after import', integ.includes('سليم'));
 
+  // ---- synthetic Import Review UI
+  await nav('archive');
+  check('Import Review is clearly marked synthetic', (await text()).includes('SYNTHETIC') && (await text()).includes('جانب العميل'));
+  await shot('10-archive-review');
+  await nav('archive/queue');
+  const queueText = await text();
+  check('restricted titles and bodies are absent from general queue', !queueText.includes('Synthetic HUM-private memory') && !queueText.includes('Synthetic private preview'));
+  await p.selectOption('#sourceType', 'chatgpt_memory');
+  await p.selectOption('#domain', 'HUM');
+  await p.selectOption('#reviewStatus', 'needs_privacy_review');
+  await p.selectOption('#privacyClass', 'hum-private');
+  check('queue filters narrow to HUM-private memory', (await text()).includes('1') && (await text()).includes('خاص بـ HUM'));
+  await p.click('a[href*="demo-hum-private-001"]');
+  check('sensitive preview requires explicit confirmation', !(await text()).includes('Synthetic private preview') && await p.locator('#archive-review-reveal').isDisabled());
+  await p.check('#archive-review-confirm');
+  await p.click('#archive-review-reveal');
+  check('confirmed preview is available and synthetic-only', (await text()).includes('Synthetic private preview'));
+  await p.click('button:has-text("قبول للمراجعة فقط")');
+  check('review action creates an audit event', (await text()).includes('review-decision:accept-for-review') && (await text()).includes('needs_privacy_review'));
+  await nav('archive/mailbox');
+  check('Mailbox surfaces duplicate original IDs without merging', (await text()).includes('معرّف أصلي مكرر') && (await text()).includes('synthetic-message-id-duplicate'));
+  await p.selectOption('#mailbox-demo-mailbox-001', 'in_progress');
+  await nav('archive/audit');
+  check('audit records mailbox status and review events without bodies', (await text()).includes('mailbox-status') && !(await text()).includes('Synthetic inbound mailbox body'));
+  check('Import Review offers no export action', (await p.locator('a,button').allTextContents()).every((value) => !/export|تصدير/i.test(value)));
+  await overflow('archive audit at iPhone width');
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await nav('archive/queue');
+  await p.selectOption('#domain', ''); await p.selectOption('#reviewStatus', ''); await p.selectOption('#privacyClass', ''); await p.selectOption('#issueCode', '');
+  await p.selectOption('#sourceType', 'chatgpt_memory');
+  check('desktop source filter returns both synthetic memories', (await text()).includes('النتائج: 2'));
+  await nav('archive/record/demo-memory-001');
+  check('desktop privacy default hides unknown-memory preview', !(await text()).includes('Synthetic memory summary') && await p.locator('#archive-review-reveal').isDisabled());
+  await p.check('#archive-review-confirm'); await p.click('#archive-review-reveal');
+  check('desktop explicit privacy review reveals only the synthetic preview', (await text()).includes('Synthetic memory summary; not a transcript.'));
+  await p.click('button:has-text("رفض")');
+  check('desktop review decision is audited', (await text()).includes('review-decision:reject'));
+  await nav('archive/mailbox');
+  check('desktop mailbox retains duplicate identifiers', (await text()).includes('معرّف أصلي مكرر') && (await text()).includes('synthetic-message-id-duplicate'));
+  await p.selectOption('#mailbox-demo-mailbox-002', 'archived');
+  await nav('archive/audit');
+  check('desktop mailbox action appends an audit event', (await text()).includes('mailbox-status') && (await text()).includes('sent → archived'));
+  await overflow('archive queue at desktop width');
+  await p.setViewportSize({ width: 390, height: 844 });
+
   // ---- every route renders at phone width, English/LTR
-  const routes = ['', 'systems', 'tasks', 'search', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/health', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
+  const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/health', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
     'list/courses', 'list/transactions', 'list/deals', 'list/notes', 'list/projects', 'list/decisions', 'add/decisions', 'add/skills', 'add/inventory', 'add/budgets', 'add/materials', 'add/studysessions', 'add/activities', 'quiz/all'];
   for (const r of routes) { await nav(r); check('route renders: ' + (r || 'home'), (await p.locator('main h1').count()) >= 1 && !(await text()).includes('الصفحة غير موجودة'), r); await overflow(r || 'home'); }
   await nav('system/bad'); check('unknown system shows not-found', (await text()).includes('الصفحة غير موجودة'));
