@@ -6,10 +6,11 @@
   var application = E.application.create();
   var tasks = E.application.createTasks(application.repository);
   var projects = E.application.createProjects(application.repository, tasks);
+  var decisions = E.application.createDecisions(application.repository);
   var lang = application.getPreference('ems-lang') === 'en' ? 'en' : 'ar';
 
   var K = E.ui = {
-    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects,
+    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects, decisions: decisions,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
