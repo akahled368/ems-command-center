@@ -182,7 +182,7 @@ test('GPA replacement adjusts quality points without double-counting repeated cr
   assert.strictEqual(r.bestPossible, 3.32);
   assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [
     { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 },
-    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+    { courseId: 'eco301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
   ], 15, 3.2, 4).error, 'duplicate-replacement');
   assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 2, [
     { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
