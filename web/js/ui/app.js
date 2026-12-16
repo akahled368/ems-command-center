@@ -27,13 +27,13 @@
       var file = input.files[0];
       if (!file) return;
       file.text().then(function (content) {
-        var parsed = E.store.parseImport(content, new Date().toISOString());
+        var parsed = K.recovery.parseImport(content, new Date().toISOString());
         st.plan = null; st.restore = null;
         if (parsed.error) st.flash = t('err.' + parsed.error);
         else if (mode === 'restore') {
           if (!parsed.full) st.flash = t('err.not-full');
-          else st.restore = { parsed: parsed, plan: E.store.planRestore(store.state, parsed) };
-        } else st.plan = E.store.planImport(store.state, parsed);
+          else st.restore = { parsed: parsed, plan: K.recovery.planRestore(parsed) };
+        } else st.plan = K.recovery.planImport(parsed);
         if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
       });
     } });
@@ -43,7 +43,7 @@
   function importPreview() {
     var p = st.plan;
     function apply(replace) {
-      var res = store.applyImport(p, replace);
+      var res = K.recovery.applyImport(p, replace);
       st.plan = null; st.flash = res.error ? t('err.' + res.error) : t('import.done'); K.render();
     }
     var per = {};
@@ -69,7 +69,7 @@
       h('div', { class: 'actions' },
         r.plan.valid ? h('button', { class: 'btn danger', onclick: function () {
           if (!root.confirm(t('restore.confirm'))) return;
-          var res = store.restoreAll(r.parsed);
+          var res = K.recovery.restoreAll(r.parsed);
           st.restore = null; st.flash = res.error ? t('err.' + res.error) : t('restore.done'); K.render();
         } }, t('restore.apply')) : null,
         h('button', { class: 'btn', onclick: function () { st.restore = null; K.render(); } }, t('cancel')))));
@@ -231,27 +231,27 @@
 
   /* ---------- more ---------- */
   function moreView() {
-    var corrupt = store.status === 'corrupt', s = store.state;
+    var corrupt = K.recovery.status() === 'corrupt', s = store.state;
     var counts = E.store.COLLS.filter(function (c) { return s[c].length; }).map(function (c) {
       return (c === 'tasks' ? t('tasks.title') : K.L(S.collections[c].name)) + ': ' + s[c].length;
     });
-    var bad = store.integrity();
+    var bad = K.recovery.integrity();
     return [
       h('h1', null, t('nav.more')),
       st.restore ? restorePreview() : null, st.plan ? importPreview() : null,
       K.section(t('more.data'), h('div', { class: 'panel' }, h('p', null, t('more.where')),
-        h('p', { class: 'muted small' }, t('more.size', { n: Math.round(store.bytes() / 1024) }), ' · ',
+        h('p', { class: 'muted small' }, t('more.size', { n: Math.round(K.recovery.bytes() / 1024) }), ' · ',
           st.persisted === null ? t('more.persist.unknown') : st.persisted ? t('more.persist.yes') : t('more.persist.no')),
         counts.length ? h('p', { class: 'muted small' }, counts.join(' · ')) : K.empty(t('more.nodata')),
         h('p', { class: bad.length ? 'notice bad' : 'muted small' }, bad.length ? t('more.integrity.bad', { n: bad.length }) : t('more.integrity.ok')))),
       K.section(t('more.backup.title'), h('div', { class: 'panel' }, h('p', { class: 'muted' }, t('more.backup.body')), h('div', { class: 'stack' },
-        corrupt ? h('button', { class: 'btn', onclick: function () { K.download('ems-raw.json', store.raw()); } }, t('more.raw')) : [
-          h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', store.exportBackup()); } }, t('more.backup')),
+        corrupt ? h('button', { class: 'btn', onclick: function () { K.download('ems-raw.json', K.recovery.raw()); } }, t('more.raw')) : [
+          h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', K.recovery.exportBackup()); } }, t('more.backup')),
           importControl(t('more.restore'), 'restore'), importControl(t('more.import'), 'import'),
           h('button', { class: 'btn', onclick: function () { K.download('tasks.json', store.exportGuardTasks()); } }, t('more.guard')),
-          store.hasUndo() ? h('button', { class: 'btn', onclick: function () {
+          K.recovery.hasUndo() ? h('button', { class: 'btn', onclick: function () {
             if (!root.confirm(t('undo.confirm'))) return;
-            var r = store.undoImport(); st.flash = r.error ? t('err.' + r.error) : t('undo.done'); K.render();
+            var r = K.recovery.undoImport(); st.flash = r.error ? t('err.' + r.error) : t('undo.done'); K.render();
           } }, t('undo')) : null]))),
       section2(corrupt),
       K.section(t('more.about'), h('p', null, t('more.about.body')))
@@ -318,7 +318,7 @@
 
     var banners = [];
     if (K.storageVolatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
-    if (store.status === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
+    if (K.recovery.status() === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
     if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { store.removeMock(); } }, t('demo.remove'))));
     if (st.flash) { banners.push(h('p', { class: 'notice flash', role: 'status' }, st.flash)); st.flash = ''; }
