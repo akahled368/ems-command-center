@@ -334,7 +334,7 @@
     doc.title = t('app');
 
     var banners = [];
-    if (K.storage.volatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
+    if (K.storageVolatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
     if (store.status === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
     if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { store.removeMock(); } }, t('demo.remove'))));
