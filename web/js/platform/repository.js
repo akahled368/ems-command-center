@@ -16,6 +16,10 @@
     METHODS.forEach(function (name) {
       port[name] = function () { return adapter[name].apply(adapter, arguments); };
     });
+    port.listTasks = function () {
+      if (!adapter.state || !Array.isArray(adapter.state.tasks)) throw new TypeError('repository-task-collection-required');
+      return adapter.state.tasks.slice();
+    };
     Object.defineProperties(port, {
       state: { enumerable: true, get: function () { return adapter.state; } },
       status: { enumerable: true, get: function () { return adapter.status; } }
