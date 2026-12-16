@@ -15,15 +15,15 @@ test('Tasks application service validates its repository contract', () => {
   assert.throws(() => E.application.createTasks(null), /tasks-repository-required/);
   assert.throws(() => E.application.createTasks({ state: { tasks: [] } }), /tasks-repository-method-required/);
   assert.throws(() => E.application.createTasks({
-    find() {}, saveTask() {}, setFocus() {}, state: {}
-  }), /tasks-repository-state-required/);
+    find() {}, saveTask() {}, setFocus() {}
+  }), /tasks-repository-method-required:listTasks/);
 });
 
 test('Tasks application service delegates list, find, save and focus use cases', () => {
   const task = { id: 'task-1', title: 'Synthetic task' };
   const calls = [];
   const repository = {
-    state: { tasks: [task] },
+    listTasks() { calls.push(['list']); return [task]; },
     find(collection, id) { calls.push(['find', collection, id]); return task; },
     saveTask(input) { calls.push(['save', input]); return { task: input }; },
     setFocus(id, focus) { calls.push(['focus', id, focus]); return {}; }
@@ -32,12 +32,12 @@ test('Tasks application service delegates list, find, save and focus use cases',
   assert.ok(Object.isFrozen(tasks));
   const listed = tasks.list();
   assert.deepStrictEqual(listed, [task]);
-  assert.notStrictEqual(listed, repository.state.tasks);
+  assert.notStrictEqual(listed, tasks.list());
   assert.strictEqual(tasks.find('task-1'), task);
   const input = { title: 'Saved through service' };
   assert.deepStrictEqual(tasks.save(input), { task: input });
   assert.deepStrictEqual(tasks.setFocus('task-1', 'main'), {});
-  assert.deepStrictEqual(calls.map(call => call[0]), ['find', 'save', 'focus']);
+  assert.deepStrictEqual(calls.map(call => call[0]), ['list', 'find', 'save', 'focus']);
 });
 
 test('Tasks application service works with the existing store adapter without changing its task rules', () => {
