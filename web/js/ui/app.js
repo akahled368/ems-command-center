@@ -286,6 +286,7 @@
   var NAV = [['home', '#/', 'M3 11l9-8 9 8v10h-6v-6H9v6H3z'], ['systems', '#/systems', 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z'],
     ['tasks', '#/tasks', 'M4 5h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 17h2v2H4zm4 0h12v2H8z'],
     ['search', '#/search', 'M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z'],
+    ['archive', '#/archive', 'M3 4h18v4H3zm2 6h14v10H5zm4 2v2h6v-2z'],
     ['more', '#/more', 'M5 10a2 2 0 110 4 2 2 0 010-4zm7 0a2 2 0 110 4 2 2 0 010-4zm7 0a2 2 0 110 4 2 2 0 010-4z']];
   function icon(path) {
     var ns = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(ns, 'svg'), p = doc.createElementNS(ns, 'path');
@@ -323,6 +324,7 @@
       if (rec && p[3] === 'edit') view = [h('h1', null, t('edit')), K.recForm(cc, rec)];
       else if (rec) view = K.recView(cc, p[2]);
     } else if (page === 'quiz') { active = 'systems'; view = K.quizView(p[1] || 'all'); }
+    else if (page === 'archive') { active = 'archive'; view = K.archiveReviewView(p.slice(1)); }
     else if (page === 'search') { view = searchView(); active = 'search'; }
     else if (page === 'more') { view = moreView(); active = 'more'; }
     if (!view) view = notFound();
