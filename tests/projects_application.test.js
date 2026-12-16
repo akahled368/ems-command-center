@@ -73,10 +73,15 @@ test('project presentation operations use the Projects application boundary', ()
   const records = fs.readFileSync(path.join(root, 'web/js/ui/records.js'), 'utf8');
   const appUi = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
   const modulesUi = fs.readFileSync(path.join(root, 'web/js/ui/modules.js'), 'utf8');
+  const index = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
   assert.match(records, /K\.projects\.save\(input\)/);
   assert.match(records, /K\.projects\.remove\(id\)/);
   assert.match(records, /K\.projects\.list\(\)/);
   assert.match(appUi, /K\.projects\.find\(/);
   assert.match(modulesUi, /K\.projects\.tasksFor\(/);
+  assert.doesNotMatch(records + appUi + modulesUi, /store\.state\.projects|store\.find\(['"]projects['"]|store\.saveRecord\(['"]projects['"]|store\.removeRecord\(['"]projects['"]|st\(['"]projects['"]\)/);
+  assert.match(index, /js\/application\/projects\.js/);
+  assert.match(sw, /js\/application\/projects\.js/);
   assert.doesNotMatch(records, /store\.saveRecord\(c, input\)|store\.removeRecord\(c, id\)/);
 });
