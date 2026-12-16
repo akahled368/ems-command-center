@@ -91,7 +91,7 @@ test('Mailbox is excluded from global search and exposed through the OS workspac
   const index = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
   assert.match(schema, /mailbox: \{ sys: 'os', private: 1/);
-  assert.match(app, /if \(sp\.private \|\| sp\.hidden\) return/);
+  assert.match(search, /if \\(!spec \\|\\| spec\\.private \\|\\| spec\\.hidden\\) return/);
   assert.match(modules, /K\.mailbox\.list\(\)/);
   assert.match(records, /K\.mailbox\.transition\(record\.id, status\)/);
   assert.match(index, /js\/application\/mailbox\.js/);
