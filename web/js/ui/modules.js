@@ -206,6 +206,13 @@
       }))] : null, h('p', { class: 'muted small' }, t('os.rule'))])];
     out.push(K.section(t('os.lifecycle'), h('p', { class: 'muted' }, t('os.lifecycle.body'))));
     out.push(projectBlock(''));
+    var inbox = K.mailbox.list();
+    var conflicts = K.mailbox.duplicateGroups();
+    out.push(K.section(K.L(S.collections.mailbox.name) + ' (' + inbox.length + ')', [
+      conflicts.length ? h('p', { class: 'notice warn' }, (K.lang === 'en' ? 'Duplicate message-ID conflicts: ' : 'تعارضات معرّفات الرسائل: ') + conflicts.length) : null,
+      K.recList('mailbox', inbox.slice().reverse(), 8),
+      h('div', { class: 'actions' }, K.btnLink('#/add/mailbox', K.lang === 'en' ? 'Add message / handoff' : 'إضافة رسالة / تسليم', 'small'), K.btnLink('#/list/mailbox', K.lang === 'en' ? 'Open mailbox' : 'فتح صندوق الرسائل', 'small'))
+    ]));
     out.push(K.collBlock('decisions', st('decisions').slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })));
     out.push(taskBlock('EMS OS'));
     return out;
