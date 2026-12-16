@@ -31,6 +31,20 @@
     })));
   };
 
+  K.extras.mailbox = function (record) {
+    var transitions = K.mailbox.allowedTransitions(record.status);
+    if (!transitions.length) return null;
+    var labels = { Triaged: K.lang === 'en' ? 'Triage' : 'فرز', Waiting: K.lang === 'en' ? 'Wait' : 'انتظار', Actioned: K.lang === 'en' ? 'Mark actioned' : 'تم اتخاذ إجراء', Archived: K.lang === 'en' ? 'Archive' : 'أرشفة', Conflict: K.lang === 'en' ? 'Mark conflict' : 'تعارض', New: K.lang === 'en' ? 'Reopen' : 'إعادة فتح' };
+    return K.section(K.lang === 'en' ? 'Message workflow' : 'سير عمل الرسالة', h('div', { class: 'actions' }, transitions.map(function (status) {
+      return h('button', { class: 'btn' + (status === 'Actioned' ? ' primary' : status === 'Conflict' ? ' danger' : ''), type: 'button', onclick: function () {
+        var result = K.mailbox.transition(record.id, status);
+        if (result.errors) K.st.flash = result.errors.join(', ');
+        else K.st.flash = K.lang === 'en' ? 'Message status updated.' : 'تم تحديث حالة الرسالة.';
+        K.render();
+      } }, labels[status]);
+    })));
+  };
+
   function refTitle(fl, id) { var r = id && findRecord(fl.to, id); return r ? title(fl.to, r) : ''; }
 
   function meta(c, r) {
