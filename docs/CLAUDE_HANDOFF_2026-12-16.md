@@ -208,8 +208,8 @@ Validated on `d7e00a8b6ba0fabd7af463441f37082d285efff1`: Node 110/110, benchmark
 - This v2 review was structural only. **The exact PR #3 dry-run CLI has not yet been run against the v2 ZIP**; no v2 accepted/rejected/conflict counts are established. Do not import it.
 
 ### Current PR #26 validation
-- PR #26 remains open and Draft on `integration/ems-command-center-phase-1-10`; current head before this handoff update is `6872584811adf608b128c03129d1e6a9462c6dc0`. It is not merged to `main`.
-- CI passed on that exact head: Node 110/110; synthetic integrity benchmark 50/200/500; Handoff Guard 59/59; Archive Store model/adapter 38/38; Archive Store foundation 16/16; Python compilation and whitespace checks. Push run 49907340557; pull_request run 49907353828.
-- Historical-ingestion tests are not in PR #26; they remain separately covered by PR #3.
-- Playwright E2E 135/135 at iPhone 13 viewport was run locally on code head `d7e00a8b6ba0fabd7af463441f37082d285efff1` with synthetic data. Physical iPhone/Safari and installed-PWA testing remain outstanding.
+- PR #26 remains open and Draft on `integration/ems-command-center-phase-1-10`; current head is `c83cb8e40664ac6cd86728b98c14d7a2677ba035`. It is not merged to `main`.
+- The current integration branch now contains the same decision-1 validator, documentation and regression tests as PR #3, added by commit [c83cb8e](https://github.com/akahled368/ems-command-center/commit/c83cb8e40664ac6cd86728b98c14d7a2677ba035). PR #3 remains open against its original feature base; neither PR has been merged to `main`.
+- CI passed on exact PR #26 head `c83cb8e`: Node 110/110; synthetic integrity benchmark 50/200/500; Handoff Guard 59/59; historical-ingestion 42/42; Archive Store model/adapter 38/38; Archive Store foundation 16/16; Python compilation and whitespace checks. Push run 49908466007 succeeded. The preceding PR run 49907353828 on head 6872584 also succeeded.
+- Playwright E2E 135/135 at iPhone 13 viewport was run locally on earlier UI code head `d7e00a8b6ba0fabd7af463441f37082d285efff1` with synthetic data. It was not rerun after the validator-only commit. Physical iPhone/Safari and installed-PWA testing remain outstanding.
 - `main` remains `1a3bbdccf4f5273c6d3dc6fea1c0c8c5642e3105`. No merge, deployment, live sync, schema migration or real-data import occurred.
