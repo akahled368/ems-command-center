@@ -46,3 +46,11 @@ test('repository does not expose the concrete adapter or storage internals', () 
   assert.strictEqual('adapter' in app.repository, false);
   assert.strictEqual('storage' in app.repository, false);
 });
+
+test('composition root owns storage selection and exposes preference ports', () => {
+  const app = E.application.create({ clock: () => NOW });
+  assert.strictEqual(typeof app.storageVolatile, 'boolean');
+  app.setPreference('ems-lang', 'en');
+  assert.strictEqual(app.getPreference('ems-lang'), 'en');
+  assert.strictEqual('storage' in app, false);
+});
