@@ -62,11 +62,22 @@ test('Decisions can link to projects and are safely unlinked with an audit event
   assert.deepEqual(app.repository.integrity(), []);
 });
 
-test('legacy decisions without projectId remain valid and normalize to an empty optional link', () => {
-  const app = E.application.create({ storage: E.store.memoryStorage(), clock: () => NOW });
-  const result = app.repository.saveRecord('decisions', { title: 'Legacy shape', system: 'EMS OS' });
-  assert.ok(result.record);
-  assert.equal(result.record.projectId, '');
+test('legacy stored decisions without projectId remain readable and treat the relation as unlinked', () => {
+  const storage = E.store.memoryStorage();
+  const first = E.application.create({ storage, clock: () => NOW });
+  const created = first.repository.saveRecord('decisions', { title: 'Legacy shape', system: 'EMS OS' }).record;
+  const legacyState = JSON.parse(storage.getItem(E.store.KEY));
+  delete legacyState.decisions[0].projectId;
+  storage.setItem(E.store.KEY, JSON.stringify(legacyState));
+  const reopened = E.application.create({ storage, clock: () => NOW });
+  const legacy = reopened.repository.find('decisions', created.id);
+  assert.ok(legacy);
+  assert.equal(Object.prototype.hasOwnProperty.call(legacy, 'projectId'), false);
+  assert.deepEqual(reopened.repository.integrity(), []);
+  assert.deepEqual(E.application.createDecisions(reopened.repository).forProject('not-linked'), []);
+  const edited = E.application.createDecisions(reopened.repository).save({ id: created.id, title: 'Edited legacy shape' });
+  assert.ok(edited.record);
+  assert.equal(edited.record.projectId, '');
 });
 
 test('decision presentation uses the application service and loads the service offline', () => {
