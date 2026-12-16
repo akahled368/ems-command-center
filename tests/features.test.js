@@ -174,6 +174,25 @@ test('GPA is credit-weighted and the scenario maths is reproducible', () => {
   assert.strictEqual(E.calc.requiredAverage(3, 60, 0, 3.5, 4).error, 'bad-input');
 });
 
+test('GPA replacement adjusts quality points without double-counting repeated credits', () => {
+  const r = E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4);
+  assert.deepStrictEqual([r.adjustedGpa, r.adjustedCredits, r.replacementCredits, r.needed, r.reachable], [3.15, 60, 3, 3.4, true]);
+  assert.strictEqual(r.bestPossible, 3.32);
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 },
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'duplicate-replacement');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 2, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'replacement-credits-exceed-current');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 5, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'bad-replacement');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [], 0, 3.2, 4).needed, null);
+});
+
 test('study priorities explain themselves and rank deterministically', () => {
   const s = mk();
   const c1 = ok(s.saveRecord('courses', { title: 'Soon' })), c2 = ok(s.saveRecord('courses', { title: 'Quiet' }));
