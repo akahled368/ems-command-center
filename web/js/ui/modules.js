@@ -4,7 +4,7 @@
   var E = root.EMS, K = E.ui, h = K.h, t = K.t, M = E.model, C = E.calc, S = E.schema;
   var store = K.store;
 
-  function st(c) { return store.state[c]; }
+  function st(c) { return K.workspaces.list(c); }
   function sys(code) { return function (x) { return x.system === code; }; }
   function demoNote(set) { return set.demo ? h('p', { class: 'notice mock' }, t('demo.calc')) : null; }
   function table(head, rows) {
