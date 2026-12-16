@@ -212,24 +212,7 @@
   }
 
   /* ---------- search ---------- */
-  function searchDocs() {
-    var s = store.state;
-    var docs = K.tasks.list().map(function (x) {
-      return { kind: 'task', title: x.title, href: '#/task/' + encodeURIComponent(x.id),
-        text: [x.system, x.nextAction, x.blocker, x.acceptance, x.evidence].filter(function (v) { return typeof v === 'string'; }).join(' ') };
-    });
-    S.order.forEach(function (c) {
-      var sp = S.collections[c];
-      if (sp.private || sp.hidden) return;   /* private modules stay out of global search */
-      (c === 'notes' ? K.knowledge.list() : s[c]).forEach(function (r) {
-        docs.push({ kind: c, title: K.recTitle(c, r), href: K.recHref(c, r.id),
-          text: sp.fields.filter(function (f) { return f.t === 't' || f.t === 'l' || f.t === 's'; }).map(function (f) { return r[f.k]; }).join(' ') });
-      });
-    });
-    return docs.concat(E.systems.list.map(function (x) {
-      return { kind: 'system', title: x.name[K.lang], href: '#/system/' + x.id, text: [x.code, x.name.ar, x.name.en, x.purpose.ar, x.purpose.en].join(' ') };
-    }));
-  }
+  function searchDocs() { return K.search.documents(); }
   function kindLabel(k) { return k === 'task' || k === 'system' ? t('kind.' + k) : K.L(S.collections[k].one); }
   function searchView() {
     var results = h('div', { 'aria-live': 'polite' });
