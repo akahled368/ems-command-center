@@ -39,12 +39,24 @@
         return { key: key, channel: groups[key][0].channel, externalId: groups[key][0].externalId, records: groups[key].slice() };
       });
     }
+    function threads() {
+      var groups = Object.create(null);
+      repository.listMailbox().slice().reverse().forEach(function (message) {
+        var key = message.threadId ? 'thread:' + message.threadId : 'message:' + message.id;
+        groups[key] = groups[key] || [];
+        groups[key].push(message);
+      });
+      return Object.keys(groups).map(function (key) {
+        return { threadId: groups[key][0].threadId || '', messages: groups[key].slice() };
+      });
+    }
     return Object.freeze({
       list: list,
       find: function (id) { return repository.find('mailbox', id); },
       save: function (input) { return repository.saveRecord('mailbox', input); },
       remove: function (id) { return repository.removeRecord('mailbox', id); },
       forThread: function (threadId) { return list().filter(function (message) { return message.threadId === threadId; }); },
+      threads: threads,
       duplicateGroups: duplicateGroups,
       allowedTransitions: function (status) { return (TRANSITIONS[status] || []).slice(); },
       transition: function (id, status) {
