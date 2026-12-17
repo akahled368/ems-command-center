@@ -90,7 +90,42 @@
     var s = store.state, taskItems = K.tasks.list(), today = K.today(), c = M.cockpit(taskItems, today);
     var visible = S.order.filter(function (k) { return !S.collections[k].private && !S.collections[k].hidden; });
     var hasData = taskItems.length || visible.some(function (k) { return s[k].length; });
-    var out = [h('h1', null, t('home.title')), h('p', { class: 'muted' }, K.bdi(today), ' · ', t('mode'))];
+    var openCount = taskItems.filter(M.isOpen).length;
+    var out = [
+      h('section', { class: 'dashboard-hero' },
+        h('div', { class: 'hero-content' },
+          h('span', { class: 'hero-kicker' }, 'EMS  /  ECONOMIC MINDSET SYSTEM'),
+          h('h1', null, t('home.title')),
+          h('p', { class: 'hero-subtitle' }, K.lang === 'en'
+            ? 'One operating view for your priorities, systems and next moves.'
+            : 'مساحة تشغيل واحدة تجمع أولوياتك وأنظمتك والخطوة التالية.'),
+          h('div', { class: 'hero-actions' },
+            h('a', { class: 'btn primary', href: '#/new' }, K.lang === 'en' ? '＋ New task' : '＋ مهمة جديدة'),
+            h('a', { class: 'btn hero-secondary', href: '#/tasks' }, K.lang === 'en' ? 'View tasks' : 'عرض المهام'))),
+        h('div', { class: 'hero-side' },
+          h('span', { class: 'hero-orbit orbit-one' }),
+          h('span', { class: 'hero-orbit orbit-two' }),
+          h('span', { class: 'hero-monogram' }, 'EMS'),
+          h('span', { class: 'hero-date' }, K.bdi(today)),
+          h('span', { class: 'hero-mode' }, t('mode')))),
+      h('section', { class: 'dashboard-metrics', 'aria-label': K.lang === 'en' ? 'Operating metrics' : 'مؤشرات التشغيل' },
+        h('article', { class: 'metric-card metric-primary' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Open tasks' : 'المهام المفتوحة'),
+          h('strong', { class: 'metric-value' }, String(openCount)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'In your workspace' : 'داخل مساحة العمل')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Priority P1' : 'أولوية قصوى'),
+          h('strong', { class: 'metric-value' }, String(c.p1Active)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Needs attention' : 'تحتاج انتباهك')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Blocked' : 'المهام المتعطلة'),
+          h('strong', { class: 'metric-value' }, String(c.blocked.length)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Waiting for a next move' : 'تنتظر خطوة لفك التعطيل')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Overdue' : 'المهام المتأخرة'),
+          h('strong', { class: 'metric-value' }, String(c.overdue.length)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Past their due date' : 'تجاوزت موعدها')))
+    ];
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
@@ -124,7 +159,7 @@
       stat(K.lang === 'en' ? 'Open tasks' : 'مهام مفتوحة', String(performance.open)),
       stat(K.lang === 'en' ? 'Blocked' : 'متعطلة', String(performance.blocked)),
       stat(K.lang === 'en' ? 'Overdue' : 'متأخرة', String(performance.overdue)))));
-    return out;
+    return h('div', { class: 'dashboard' }, out);
   }
 
   function systemList() {
