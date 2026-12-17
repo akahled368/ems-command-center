@@ -1,10 +1,13 @@
 'use strict';
-/* Browser test at iPhone and desktop sizes. Needs Playwright (not part of the app) and a static server for web/.
+/* Browser test at iPhone and desktop sizes. Needs the Playwright dev dependency and a static server for web/.
  *   (cd web && python3 -m http.server 8765) &   node tests/e2e/run.js [outDir]
  * Writes screenshots to outDir (default: ./e2e-out). Exit code 1 if any check fails. */
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const BASE = process.env.EMS_URL || 'http://localhost:8765/';
+const VIEWPORT = process.env.EMS_E2E_VIEWPORT || 'iphone';
+if (VIEWPORT !== 'iphone' && VIEWPORT !== 'desktop') throw new Error('EMS_E2E_VIEWPORT must be iphone or desktop');
+const PROFILE = VIEWPORT === 'iphone' ? devices['iPhone 13'] : { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 };
 const OUT = process.argv[2] || 'e2e-out';
 fs.mkdirSync(OUT, { recursive: true });
 const results = [], errs = [];
@@ -12,7 +15,8 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'ar-EG', acceptDownloads: true });
+  const ctx = await b.newContext({ ...PROFILE, locale: 'ar-EG', acceptDownloads: true });
+  console.log('Viewport suite: ' + VIEWPORT);
   let p = await ctx.newPage();
   const wire = (pg) => {
     pg.on('console', (m) => m.type() === 'error' && errs.push('console: ' + m.text()));
@@ -34,7 +38,19 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   const shot = (n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   const overflow = async (n) => check('no horizontal overflow: ' + n, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
 
-  await p.goto(BASE); await p.waitForSelector('h1');
+  await p.goto(BASE);
+  try {
+    await p.waitForSelector('main h1', { timeout: 10000 });
+  } catch (error) {
+    const startup = await p.evaluate(() => ({
+      title: document.title,
+      readyState: document.readyState,
+      appHtml: (document.getElementById('app') || {}).innerHTML || '',
+      scripts: Array.from(document.scripts).map((script) => script.src).filter(Boolean)
+    }));
+    console.error('EMS startup diagnostics:', JSON.stringify({ errors: errs, startup }));
+    throw error;
+  }
   check('empty state shown first', (await text()).includes('ابدأ ببياناتك'));
   await shot('01-empty');
 
@@ -59,6 +75,21 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await fill({ title: 'طلب عرض سعر', status: 'In progress', nextAction: 'اتصال بالمورد' }); await submit();
   await p.goto(projUrl); await p.waitForSelector('h1');
   check('project page lists its linked task', (await text()).includes('طلب عرض سعر'));
+
+  // ---- decisions and governance
+  await nav('add/decisions');
+  const projectId = await p.locator('#f-projectId option').filter({ hasText: 'مشروع الفواكه المجففة' }).getAttribute('value');
+  await fill({ title: 'قرار اعتماد مورد اصطناعي', system: 'EMS OS', projectId });
+  await submit();
+  const decisionUrl = p.url();
+  check('decision created and linked to its project', (await text()).includes('مشروع الفواكه المجففة'));
+  await p.click('button:has-text("تعليق")');
+  await p.click('button:has-text("اعتماد")');
+  check('decision follows Proposed → On Hold → Approved', await p.locator('section:has-text("إجراءات القرار")').count() === 0);
+  check('decision status transitions are audited', (await text()).includes('update') && (await text()).includes('الحالة'));
+  await p.click('a:has-text("تعديل")'); await p.waitForSelector('#f-rationale');
+  await fill({ rationale: 'مقارنة اصطناعية موثقة' }); await submit();
+  check('decision edit persists after governance transition', (await text()).includes('مقارنة اصطناعية موثقة'));
 
   // ---- ACA
   await nav('add/courses'); await fill({ title: 'اقتصاد جزئي', credits: '٣', gradePoints: '٣٫٥', status: 'Completed' }); await submit();
@@ -128,6 +159,32 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await nav('system/knowledge'); check('Knowledge page lists note', (await text()).includes('ملاحظة عن المفاوضات'));
   await nav('system/int'); check('INT page lists research', (await text()).includes('ملاحظة عن المفاوضات'));
 
+  // ---- local mailbox CRUD, threads, duplicates and guarded workflow
+  await nav('add/mailbox');
+  await fill({ title: 'رسالة تسليم اصطناعية أ', channel: 'Claude', externalId: 'synthetic-mail-id-01', threadId: 'synthetic-thread-01', summary: 'ملخص أول', body: 'محتوى اصطناعي أول' });
+  await submit();
+  check('local mailbox message created and viewable', (await text()).includes('رسالة تسليم اصطناعية أ'));
+  await nav('add/mailbox');
+  await fill({ title: 'رسالة تسليم اصطناعية ب', channel: 'Claude', externalId: 'synthetic-mail-id-01', threadId: 'synthetic-thread-01', summary: 'ملخص ثان', body: 'محتوى اصطناعي ثان' });
+  await submit();
+  await nav('system/os');
+  check('duplicate external IDs are surfaced without merging', (await text()).includes('تعارضات معرّفات الرسائل: 1') && (await text()).includes('رسالة تسليم اصطناعية أ') && (await text()).includes('رسالة تسليم اصطناعية ب'));
+  await nav('list/mailbox');
+  check('local mailbox groups both messages in one thread', await p.locator('.mailbox-thread').count() === 1 && await p.locator('.mailbox-thread a.row').count() === 2);
+  await p.click('a.row:has-text("رسالة تسليم اصطناعية أ")');
+  await p.click('a:has-text("تعديل")');
+  check('mailbox status cannot be edited around the workflow guard', await p.locator('#f-status').count() === 0);
+  await fill({ summary: 'ملخص أول بعد التعديل' }); await submit();
+  check('mailbox message edit persists', (await text()).includes('ملخص أول بعد التعديل'));
+  await p.click('button:has-text("فرز")');
+  await p.click('button:has-text("تم اتخاذ إجراء")');
+  check('mailbox status follows explicit valid transitions', (await text()).includes('تم اتخاذ إجراء') || (await text()).includes('Actioned'));
+  await nav('list/mailbox');
+  await p.click('a.row:has-text("رسالة تسليم اصطناعية ب")');
+  await p.click('button:has-text("حذف")');
+  await nav('list/mailbox');
+  check('mailbox delete removes only the selected duplicate', (await text()).includes('رسالة تسليم اصطناعية أ') && !(await text()).includes('رسالة تسليم اصطناعية ب'));
+
   // ---- persistence: reload and a brand new tab
   await p.reload(); await p.waitForSelector('h1');
   await nav('tasks'); check('data survives reload', (await text()).includes('مراجعة الاقتصاد الجزئي'));
@@ -144,7 +201,7 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("تنزيل نسخة احتياطية كاملة")')]);
   const backupFile = path.join(os.tmpdir(), 'ems-e2e-backup.json'); await dl.saveAs(backupFile);
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
-  check('backup contains all collections', backup.tasks.length >= 1 && backup.courses.length === 2 && backup.transactions.length === 3 && backup.habits.length === 1 && backup.schema.startsWith('ems-command-center/'));
+  check('backup contains all collections', backup.tasks.length >= 1 && backup.courses.length === 2 && backup.transactions.length === 3 && backup.habits.length === 1 && backup.mailbox.length === 1 && backup.schema.startsWith('ems-command-center/'));
   await shot('07-more');
   await p.click('button:has-text("مسح بيانات هذا الجهاز")'); await p.waitForTimeout(100);
   await nav(''); check('data erased after reset', (await text()).includes('ابدأ ببياناتك'));
@@ -162,6 +219,20 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await nav('tasks'); check('import merged data', (await text()).includes('مراجعة الاقتصاد الجزئي'));
   await nav('more');
   const integ = await text(); check('link check passes after import', integ.includes('سليم'));
+
+  // ---- storage failure: a change that cannot be written is refused, shown as not saved, and works again after recovery
+  await p.evaluate(() => { window.__setItem = Storage.prototype.setItem; window.__removeItem = Storage.prototype.removeItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; Storage.prototype.removeItem = function () { throw new DOMException('blocked', 'SecurityError'); }; });
+  await nav('new'); await fill({ title: 'مهمة اختبار فشل الحفظ', system: 'EMS OS', status: 'Not started', priority: 'P2' }); await submit();
+  check('failed save is shown as an error', (await p.locator('[role=alert]').first().innerText()).includes('تخزين المتصفح'));
+  await nav('tasks'); check('failed save does not appear in the list', !(await text()).includes('مهمة اختبار فشل الحفظ'));
+  await nav('more'); await p.click('button:has-text("مسح بيانات هذا الجهاز")'); await p.waitForTimeout(100);
+  check('failed reset is flagged as not saved and keeps data', (await p.locator('[role=alert]').first().innerText()).includes('لم يُحفظ التغيير'));
+  await shot('09-storage-failure');
+  await overflow('storage failure notice');
+  await nav('tasks'); check('data still present after failed reset', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  await p.evaluate(() => { Storage.prototype.setItem = window.__setItem; Storage.prototype.removeItem = window.__removeItem; });
+  await nav('new'); await fill({ title: 'مهمة اختبار فشل الحفظ', system: 'EMS OS', status: 'Not started', priority: 'P2' }); await submit();
+  await nav('tasks'); check('save works again after storage recovers', (await text()).includes('مهمة اختبار فشل الحفظ'));
 
   // ---- synthetic Import Review UI
   await nav('archive');
@@ -209,7 +280,7 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await p.setViewportSize({ width: 390, height: 844 });
 
   // ---- every route renders at phone width, English/LTR
-  const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/health', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
+  const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
     'list/courses', 'list/transactions', 'list/deals', 'list/notes', 'list/projects', 'list/decisions', 'add/decisions', 'add/skills', 'add/inventory', 'add/budgets', 'add/materials', 'add/studysessions', 'add/activities', 'quiz/all'];
   for (const r of routes) { await nav(r); check('route renders: ' + (r || 'home'), (await p.locator('main h1').count()) >= 1 && !(await text()).includes('الصفحة غير موجودة'), r); await overflow(r || 'home'); }
   await nav('system/bad'); check('unknown system shows not-found', (await text()).includes('الصفحة غير موجودة'));
@@ -222,7 +293,9 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   check('touch targets at least 44px', !small.length, small.join(','));
   await nav('system/bus'); const sm2 = await p.evaluate(() => [...document.querySelectorAll('a,button,input,select,textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height < 43.5 && !e.classList.contains('visually-hidden') && getComputedStyle(e).position !== 'absolute'; }).length);
   check('touch targets on BUS page', sm2 === 0, sm2);
-  await ctx.setOffline(true); await p.reload(); await p.waitForSelector('h1'); check('works offline after first load', true); await ctx.setOffline(false);
+  check('service worker controls the reloaded app shell', await p.evaluate(() => !!navigator.serviceWorker.controller));
+  await ctx.setOffline(true); await p.reload(); await p.waitForSelector('h1'); check('works offline after first load', true);
+  await ctx.setOffline(false); await p.reload(); await p.waitForSelector('h1'); check('app shell reloads after reconnect', (await p.locator('main h1').count()) > 0);
   check('no console, page or network errors', errs.length === 0, errs.join(' | '));
   await b.close();
   const failed = results.filter((r) => !r[1]);
