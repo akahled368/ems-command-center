@@ -126,6 +126,10 @@
           h('strong', { class: 'metric-value' }, String(c.overdue.length)),
           h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Past their due date' : 'تجاوزت موعدها')))
     ];
+    out.push(K.section(t('home.systems'), [
+      systemList(),
+      h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))
+    ]));
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
@@ -150,7 +154,6 @@
       out.push(K.projectBlock(''));
       out.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
     }
-    out.push(K.section(t('home.systems'), [systemList(), h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))]));
     var performance = C.taskPerformance(taskItems, s.audit || [], today);
     out.push(K.section(t('home.performance'), h('div', { class: 'stats' },
       stat(K.lang === 'en' ? 'Completed · 7 days' : 'أُنجزت · ٧ أيام', String(performance.completed7d)),
@@ -163,9 +166,15 @@
   }
 
   function systemList() {
-    return h('ul', { class: 'list systems' }, E.systems.list.map(function (s) {
-      return h('li', null, h('a', { class: 'row sys', href: '#/system/' + s.id }, h('span', { class: 'sys-code' }, K.bdi(s.code)),
-        h('span', { class: 'sys-name' }, K.L(s.name)), K.statusBadge(s.status)));
+    return h('div', { class: 'systems-grid' }, E.systems.list.map(function (s) {
+      var status = s.status
+        ? K.statusBadge(s.status)
+        : K.badge(K.lang === 'en' ? 'Not in registry' : 'غير مسجل في الدليل', 'warn');
+      return h('a', { class: 'system-card', href: '#/system/' + s.id },
+        h('span', { class: 'system-card-head' }, h('span', { class: 'sys-code' }, K.bdi(s.code)), status),
+        h('strong', { class: 'sys-name' }, K.L(s.name)),
+        h('span', { class: 'system-card-purpose' }, K.L(s.purpose)),
+        h('span', { class: 'system-card-open' }, K.lang === 'en' ? 'Open workspace' : 'افتح مساحة النظام'));
     }));
   }
   function systemsView() {
