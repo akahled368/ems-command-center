@@ -203,10 +203,15 @@ test('every string has Arabic and English, and every literal key used by the UI 
   used.forEach((k) => assert.ok(E.i18n.strings[k], 'missing ' + k));
 });
 
-test('unregistered modules are never shown as Active', () => {
-  E.systems.list.filter((s) => ['fin', 'health', 'human', 'knowledge', 'games'].includes(s.id))
+test('canonical HUM is registered as Preparing and unregistered modules are not promoted', () => {
+  E.systems.list.filter((s) => ['fin', 'knowledge', 'games'].includes(s.id))
     .forEach((s) => assert.strictEqual(s.status, null));
-  assert.strictEqual(E.systems.forTaskSystem('EMS HUM').id, 'human');
+  assert.strictEqual(E.systems.list.some((s) => s.id === 'health'), false);
+  const hum = E.systems.forTaskSystem('EMS HUM');
+  assert.strictEqual(hum.id, 'human');
+  assert.strictEqual(hum.code, 'EMS HUM');
+  assert.strictEqual(hum.status, 'Preparing');
+  assert.strictEqual(E.systems.forTaskSystem('EMS HUMAN').id, 'human');
 });
 
 test('app files referenced by the page and service worker exist; no external requests', () => {
