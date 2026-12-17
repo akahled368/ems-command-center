@@ -237,3 +237,32 @@ Error-code convention unchanged: `storage-unavailable` for failed writes, `stora
 - Vercel Preview: no Vercel tool or network route from this environment; no deployment was made or claimed. Local run: `python3 -m http.server 8765 --directory web`.
 - Notion context pages were not read beyond a search; GitHub state was used as authoritative.
 - Physical iPhone Safari and installed-PWA testing remain outstanding.
+
+## 14. Stack integration completed (Claude, 2026-12-17)
+
+**Merged into immediate feature bases (normal merge commits, no force-push, `main` untouched at `1a3bbdc`):**
+
+| PR | Base | Merge commit |
+|---|---|---|
+| #25 | feature/audit-recovery-bounded-context | 9bdd4d40 |
+| #23 | feature/search-indexing-bounded-context | 7b7eeb3f |
+| #21 | feature/mailbox-handoffs-bounded-context | ba54f8f4 |
+| #19 | feature/knowledge-research-bounded-context | 0aad1f36 |
+| #17 | feature/decisions-governance-bounded-context | c816697d |
+| #15 | feature/projects-bounded-context | 5411e890 |
+| #13 | feature/tasks-bounded-context | 2fe5cd10 |
+| #11 | feature/modular-platform-reliability | 6f2e4713 |
+| #9 | feature/modular-platform-foundation | 3f6febb5 |
+| #8 | feature/archive-store-import-review | 5b9a1c26 |
+| #5 | feature/historical-ingestion-readiness | be79c870 |
+| #3 | feature/command-center-phase-2 | 9681b9c1 |
+
+Merge order was top-down (each PR's head already contained the lower branches), so the whole line now sits in `feature/command-center-phase-2`.
+
+**#5 not-mergeable cause:** `feature/historical-ingestion-readiness` held one commit (3b4505d, PR #3 source-date decision) absent from the Archive Store branch; the only textual conflict was `CHANGELOG.md`. Fixed by merging that commit into the Archive Store branch (755368b, both changelog entries kept). CI on 755368b passed (push 50011757495, PR 50011766495). The #5 merge commit be79c870 has the identical tree (105ca483); CI passed on it (push 50012283502, PR 50012288275). The #3 merge 9681b9c1 has that same tree, so the validated content is what phase-2 now holds.
+
+**PR #1 (left open):** its patch applies neither forward nor in reverse on the final tree because `store.js`, `app.js`, tests and docs evolved past it; its behaviours (failed-write refusal, undo guards, messages) are covered by `tests/persistence*.test.js`. Superseded. Recommended: owner closes it as superseded. **PR #2:** proposal only, left open, not implemented.
+
+**Import Review:** already implemented (not as PR #5's description states): `web/js/ui/archive-review.js` (synthetic fixtures, privacy-hidden by default, duplicate Mailbox IDs preserved) and `web/js/ui/package-review.js` (route `#/review`, in-memory, read-only). Covered by `tests/archive_review.test.js`, `tests/package_review.test.js` and the E2E Import Review block.
+
+**Package v2:** `ems-history-package-v2-2026-12-16.zip` not available in the workspace, repository or Notion; dry-run not run, nothing substituted.
