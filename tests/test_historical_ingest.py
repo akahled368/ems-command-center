@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tools.historical_ingest.dry_run import (
     PackageError,
+    _report_digest,
     inspect_package,
     main,
     redacted_report,
@@ -86,6 +87,52 @@ class HistoricalIngestionDryRunTests(_PackageCase):
         self.assertNotIn("Synthetic planning note", rendered)
         self.assertNotIn("SYN-SOURCE-1", json.dumps(redacted_report(result)))
         self.assertIn("no application data modified", rendered)
+
+    def test_report_digest_is_stable_and_covers_the_redacted_report(self):
+        result = inspect_package(self.package)
+        redacted = redacted_report(result)
+        digest = redacted.pop("report_sha256")
+        canonical = json.dumps(
+            redacted, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii")
+        self.assertRegex(digest, r"^[a-f0-9]{64}$")
+        self.assertEqual(digest, hashlib.sha256(canonical).hexdigest())
+        self.assertEqual(
+            digest,
+            redacted_report(inspect_package(self.package))["report_sha256"],
+        )
+        rendered = render_report(result)
+        self.assertIn(digest, rendered)
+        self.assertIn("unsigned; not an approval", rendered)
+
+        with (self.package / "records.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write("not json\n")
+        changed_digest = redacted_report(inspect_package(self.package))["report_sha256"]
+        self.assertNotEqual(digest, changed_digest)
+
+    def test_report_digest_sorts_keys_and_preserves_optional_field_semantics(self):
+        first = {
+            "counts": {"warning": 1, "error": 0},
+            "issues": [{"code": "sample", "where": None}],
+            "optional": None,
+        }
+        reordered = {
+            "optional": None,
+            "issues": [{"where": None, "code": "sample"}],
+            "counts": {"error": 0, "warning": 1},
+        }
+        self.assertEqual(_report_digest(first), _report_digest(reordered))
+        self.assertNotEqual(
+            _report_digest(first),
+            _report_digest({"counts": first["counts"], "issues": first["issues"]}),
+        )
+        self.assertNotEqual(
+            _report_digest(first),
+            _report_digest({**first, "optional": False}),
+        )
+        with self.assertRaises(ValueError):
+            _report_digest({"invalid": float("nan")})
 
     def test_invalid_jsonl_and_missing_provenance_are_reported(self):
         records = self.records()
@@ -175,25 +222,6 @@ class HistoricalIngestionDryRunTests(_PackageCase):
         codes = self.issue_codes(result)
         self.assertIn("broken-artifact-reference", codes)
         self.assertIn("mismatched-artifact-source", codes)
-
-    def test_traceable_null_source_date_is_warning_not_missing_provenance(self):
-        source_path = self.package / "sources.json"
-        data = json.loads(source_path.read_text(encoding="utf-8"))
-        data["sources"][0]["source_date"] = None
-        source_path.write_text(json.dumps(data), encoding="utf-8")
-
-        records = self.records()
-        source_id = data["sources"][0]["source_id"]
-        affected_rows = [i + 1 for i, record in enumerate(records) if source_id in record["source_refs"]]
-        self.assertTrue(affected_rows)
-
-        result = inspect_package(self.package)
-        outcomes = {item["row"]: item for item in result["report"]["record_outcomes"]}
-        for row in affected_rows:
-            self.assertNotIn("missing-provenance", outcomes[row]["issue_codes"])
-            self.assertNotEqual(outcomes[row]["outcome"], "rejected")
-        self.assertIn("source-date-unknown", self.issue_codes(result))
-        self.assertFalse(result["report"]["live_store_modified"])
 
     def test_repeated_source_identifier_is_flagged_without_merging(self):
         source_path = self.package / "sources.json"
@@ -425,6 +453,20 @@ class HistoricalIngestionHardeningTests(_PackageCase):
                 inspect_package(bad)
             self.assertTrue(ctx.exception.code.startswith("package-directory"))
 
+    def test_cli_json_adds_digest_without_removing_existing_report_fields(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main([str(self.package), "--json"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertTrue({
+            "dry_run_only", "live_store_modified", "package_version",
+            "records_seen", "records_parsed", "counts", "record_outcomes",
+            "duplicate_candidates", "relationships", "issues",
+        }.issubset(report))
+        self.assertRegex(report["report_sha256"], r"^[a-f0-9]{64}$")
+        self.assertIs(report["dry_run_only"], True)
+        self.assertIs(report["live_store_modified"], False)
+
     def test_invalid_utf8_surrogates_and_huge_numbers_do_not_crash(self):
         lines = [
             b'{"record_id":"R1","title":"\xff\xfe bad bytes"}\n',
@@ -525,6 +567,53 @@ class HistoricalIngestionHardeningTests(_PackageCase):
         self.assertLess(time.time() - start, 12)
         self.assertEqual(result["report"]["records_seen"], 3000)
 
+    def _source_case(self, mutate):
+        sp = self.package / "sources.json"
+        data = json.loads(sp.read_text(encoding="utf-8"))
+        mutate(data["sources"][0])
+        sp.write_text(json.dumps(data), encoding="utf-8")
+        sid = data["sources"][0]["source_id"]
+        records = self.records()
+        row = next(i for i, r in enumerate(records) if sid in r["source_refs"]) + 1
+        result = inspect_package(self.package)
+        return result, self.outcomes(result)[row], sid
+
+    def test_source_known_with_date_has_no_date_warning(self):
+        result, out, _ = self._source_case(lambda src: None)
+        self.assertNotIn("missing-provenance", out["issue_codes"])
+        self.assertNotIn("source-date-unknown", out["issue_codes"])
+
+    def test_source_identifiable_without_date_is_warning_not_rejection(self):
+        for mutate in (lambda s_: s_.update(source_date=None), lambda s_: s_.pop("source_date")):
+            result, out, _ = self._source_case(mutate)
+            self.assertNotEqual(out["outcome"], "rejected", out)
+            self.assertNotIn("missing-provenance", out["issue_codes"])
+            self.assertIn("source-date-unknown", out["issue_codes"])
+            issues = [i for i in result["report"]["issues"] if i["code"] == "source-date-unknown"]
+            self.assertTrue(issues and all(i["severity"] == "warning" for i in issues))
+            self.assertNotIn("source-missing-fields", self.issue_codes(result))
+
+    def test_malformed_non_null_source_date_is_still_a_data_error(self):
+        result, out, _ = self._source_case(lambda s_: s_.update(source_date="31/02/2020"))
+        self.assertEqual(out["outcome"], "rejected")
+
+    def test_unidentifiable_source_is_rejected_even_without_date_question(self):
+        for mutate in (lambda s_: s_.update(original_identifier="", source_date=None),
+                       lambda s_: s_.update(original_title=None, source_date=None),
+                       lambda s_: s_.update(source_type="", source_date=None),
+                       lambda s_: s_.pop("original_identifier")):
+            result, out, _ = self._source_case(mutate)
+            self.assertEqual(out["outcome"], "rejected", out)
+            self.assertIn("missing-provenance", out["issue_codes"])
+
+    def test_unknown_source_reference_is_rejected(self):
+        records = self.records()
+        records[0]["source_refs"] = ["NO-SUCH-SOURCE"]
+        self.write_records(records)
+        out = self.outcomes(inspect_package(self.package))[1]
+        self.assertEqual(out["outcome"], "rejected")
+        self.assertIn("unknown-source-reference", out["issue_codes"])
+
     def test_dry_run_proves_no_write_and_has_no_apply_path(self):
         import hashlib as h
         def tree():
@@ -538,7 +627,9 @@ class HistoricalIngestionHardeningTests(_PackageCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             main([str(self.package), "--json"])
-        self.assertIs(json.loads(out.getvalue())["live_store_modified"], False)
+        cli_report = json.loads(out.getvalue())
+        self.assertIs(cli_report["live_store_modified"], False)
+        self.assertRegex(cli_report["report_sha256"], r"^[a-f0-9]{64}$")
         import tools.historical_ingest.dry_run as dr
         self.assertFalse([n for n in dir(dr) if n.lower() in ("apply", "import_package", "write_store", "commit")])
         src = Path(dr.__file__).read_text(encoding="utf-8")
