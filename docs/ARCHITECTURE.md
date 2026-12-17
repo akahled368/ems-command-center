@@ -131,4 +131,19 @@ Mailbox is a local-first, privacy-protected message and handoff register. It is 
 
 The isolated persistence-failure fix from [PR #1](https://github.com/akahled368/ems-command-center/pull/1) is being carried into the Phase 1–10 integration branch. The storage adapter now treats failed serialization or browser-storage writes as failed operations: it does not replace in-memory state or notify listeners, and it preserves the previous undo snapshot when import/restore writes fail. Undo and reset failures are surfaced instead of being silently treated as success. File-read and storage-unavailable errors have Arabic/English messages.
 
-This change does not make browser localStorage transactional across multiple keys. If rollback itself fails, the operation reports failure and preserves the best available state; it is not an immutable or multi-device recovery system. Validation is pending on the combined integration branch; do not infer success from the standalone PR #1 checks.
+This change does not make browser localStorage transactional across multiple keys. If rollback itself fails, the operation reports failure and preserves the best available state; it is not an immutable or multi-device recovery system. The combined Phase 2 integration branch passed the exact-head CI run recorded below; the original PR #1 remains a separate superseded patch and is not merged.
+
+
+## Current integrated state — 2026-12-17
+
+The historical Phase 0/1 evidence and roadmap sections above are retained as dated design history, not as a description of the current implementation. The integrated application is now the Phase 2 local-first modular monolith on `feature/command-center-phase-2` (validated source head `904f08ee74c3b78a7cbef19dbb80848fdaec405f`).
+
+- **Runtime:** dependency-free HTML/CSS/JS PWA; browser-local persistence; no cloud backend, Notion sync, cross-device sync, authentication, or encryption claim. `main` remains untouched.
+- **Service worker:** shell cache identifier is `ems-shell-v15`.
+- **Import Review:** `web/js/ui/archive-review.js` provides the synthetic-only in-app archive queue; `web/js/ui/package-review.js` provides the read-only package review route `#/review`. Package review validates a selected `ems-history-package` v1 package locally and does not import into the live store. Neither is permission to ingest historical owner data.
+- **Persistence:** failed writes do not report success or silently replace saved state; failed undo/rollback paths resynchronize the best-known in-memory state and surface a localized failure notice. This is not transactional multi-key storage or a multi-device recovery system.
+- **System identity:** HUM remains the single canonical human-development/private domain; detailed health tracking is not implemented. No HUMAN/HEALTH split is introduced by this architecture.
+- **Validation at source head:** GitHub Actions run [50012828844](https://github.com/akahled368/ems-command-center/actions/runs/50012828844) passed 127 Node tests, 59 Handoff Guard checks, 45 historical-ingestion tests, 16 Archive Store foundation tests and 152/152 browser E2E checks across iPhone 13 and desktop Chromium profiles. The E2E profiles are emulation, not physical iPhone Safari or installed-PWA tests.
+- **Still unverified:** physical-device Safari/PWA behavior; the exact original historical v2 package CLI dry-run; protected Vercel Preview deployment. No package import, Production deploy or `main` merge has occurred.
+
+The benchmark observation for this same source head is recorded in `docs/PERFORMANCE_BASELINE.md`.
