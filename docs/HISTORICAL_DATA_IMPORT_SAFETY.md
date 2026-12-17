@@ -2,7 +2,7 @@
 
 ## Current guarantee
 
-The readiness tool is a **read-only dry-run validator**. It has no import/apply command, does not load `web/js/core/store.js`, does not access browser storage, does not contact external services, and prints a redacted report to stdout. It does not modify the package or the app. A successful dry-run is not an import authorization.
+The readiness tool is a **read-only dry-run validator**. It has no import/apply command, does not load `web/js/core/store.js`, does not access browser storage, does not contact external services, and prints a redacted report to stdout. It does not modify the package or the app. Reports include a SHA-256 digest of the canonical redacted report; this is unsigned, does not hash the package contents, and is not an identity proof or import authorization.
 
 ## Threat and failure boundaries
 

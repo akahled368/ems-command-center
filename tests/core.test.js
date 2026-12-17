@@ -124,10 +124,68 @@ test('unreadable saved data is preserved, not overwritten', () => {
   assert.strictEqual(mem.getItem(E.store.KEY), 'not json');
 });
 
-test('a failing storage is reported', () => {
-  const s = fresh({ getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} });
-  s.saveTask(base);
+test('a failed save leaves memory and storage unchanged and does not notify listeners', () => {
+  const mem = E.store.memoryStorage();
+  let fail = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem(key, value) {
+      if (fail && key === E.store.KEY) throw new Error('quota');
+      mem.setItem(key, value);
+    },
+    removeItem: mem.removeItem.bind(mem)
+  };
+  const s = fresh(storage);
+  const task = s.saveTask(base).task;
+  const before = JSON.parse(mem.getItem(E.store.KEY));
+  let notified = 0;
+  s.onChange(() => { notified++; });
+  fail = true;
+  const res = s.saveTask({ id: task.id, title: 'Not persisted' });
+  assert.deepStrictEqual(res.errors, ['storage-unavailable']);
+  assert.deepStrictEqual(s.state, before);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), before);
+  assert.strictEqual(notified, 0);
   assert.strictEqual(s.status, 'unavailable');
+});
+
+test('failed import and restore writes do not replace data or the prior undo snapshot', () => {
+  const mem = E.store.memoryStorage();
+  let fail = false, failUndoSnapshot = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem(key, value) {
+      if (failUndoSnapshot && key === E.store.PREV) throw new Error('quota');
+      if (fail && key === E.store.KEY) throw new Error('quota');
+      mem.setItem(key, value);
+    },
+    removeItem: mem.removeItem.bind(mem)
+  };
+  const s = fresh(storage);
+  s.saveTask(base);
+  mem.setItem(E.store.PREV, 'older-undo');
+  const before = JSON.parse(mem.getItem(E.store.KEY));
+  let notified = 0;
+  s.onChange(() => { notified++; });
+  const incoming = E.store.parseImport(JSON.stringify([{ name: 'New', system: 'EMS BUS' }]), NOW);
+  failUndoSnapshot = true;
+  assert.deepStrictEqual(s.applyImport(E.store.planImport(s.state, incoming), false), { error: 'storage-unavailable' });
+  failUndoSnapshot = false;
+  fail = true;
+  assert.deepStrictEqual(s.applyImport(E.store.planImport(s.state, incoming), false), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.restoreAll(E.store.parseImport(JSON.stringify({
+    schema: E.store.SCHEMA, tasks: [], audit: []
+  }), NOW)), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, before);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), before);
+  assert.strictEqual(mem.getItem(E.store.PREV), 'older-undo');
+  assert.strictEqual(notified, 0);
+});
+
+test('raw backup reads fail explicitly when storage cannot be read', () => {
+  const s = fresh({ getItem: () => { throw new Error('denied'); }, setItem: () => {}, removeItem: () => {} });
+  assert.strictEqual(s.status, 'unavailable');
+  assert.strictEqual(s.raw(), null);
 });
 
 test('search handles Arabic spelling variants', () => {
@@ -145,10 +203,15 @@ test('every string has Arabic and English, and every literal key used by the UI 
   used.forEach((k) => assert.ok(E.i18n.strings[k], 'missing ' + k));
 });
 
-test('unregistered modules are never shown as Active', () => {
-  E.systems.list.filter((s) => ['fin', 'health', 'human', 'knowledge', 'games'].includes(s.id))
+test('canonical HUM is registered as Preparing and unregistered modules are not promoted', () => {
+  E.systems.list.filter((s) => ['fin', 'knowledge', 'games'].includes(s.id))
     .forEach((s) => assert.strictEqual(s.status, null));
-  assert.strictEqual(E.systems.forTaskSystem('EMS HUM').id, 'human');
+  assert.strictEqual(E.systems.list.some((s) => s.id === 'health'), false);
+  const hum = E.systems.forTaskSystem('EMS HUM');
+  assert.strictEqual(hum.id, 'human');
+  assert.strictEqual(hum.code, 'EMS HUM');
+  assert.strictEqual(hum.status, 'Preparing');
+  assert.strictEqual(E.systems.forTaskSystem('EMS HUMAN').id, 'human');
 });
 
 test('app files referenced by the page and service worker exist; no external requests', () => {

@@ -19,7 +19,13 @@
     'Income': ['إيراد', 'Income'], 'Expense': ['مصروف', 'Expense'],
     'Actual': ['فعلي', 'Actual'], 'Forecast': ['متوقع', 'Forecast'], 'Assumption': ['افتراض', 'Assumption'],
     'Idea': ['فكرة', 'Idea'], 'Research': ['بحث', 'Research'], 'Source': ['مصدر', 'Source'], 'Lesson': ['درس', 'Lesson'],
-    '1': ['1 - ضعيف', '1 - weak'], '2': ['2', '2'], '3': ['3', '3'], '4': ['4', '4'], '5': ['5 - ممتاز', '5 - strong']
+    '1': ['1 - ضعيف', '1 - weak'], '2': ['2', '2'], '3': ['3', '3'], '4': ['4', '4'], '5': ['5 - ممتاز', '5 - strong'],
+    'Manual': ['يدوي', 'Manual'], 'Email': ['بريد إلكتروني', 'Email'], 'ChatGPT': ['ChatGPT', 'ChatGPT'],
+    'Claude': ['Claude', 'Claude'], 'Grok': ['Grok', 'Grok'], 'Copilot': ['Copilot', 'Copilot'],
+    'Incoming': ['وارد', 'Incoming'], 'Outgoing': ['صادر', 'Outgoing'],
+    'New': ['جديدة', 'New'], 'Triaged': ['تم فرزها', 'Triaged'], 'Waiting': ['في الانتظار', 'Waiting'],
+    'Actioned': ['تم اتخاذ إجراء', 'Actioned'], 'Archived': ['مؤرشفة', 'Archived'], 'Conflict': ['تعارض', 'Conflict'],
+    'Personal': ['شخصي', 'Personal'], 'Sensitive': ['حساس', 'Sensitive'], 'Restricted': ['مقيّد', 'Restricted'], 'Public': ['عام', 'Public']
   };
   var SYSTEMS = ['EMS ALL', 'EMS OS', 'EMS ACA', 'EMS BUS', 'EMS FIN', 'EMS HUM', 'EMS INT', 'EMS NBL'];
   function sel(list) { return list; }
@@ -106,7 +112,17 @@
       f('title', 't', 'العنوان', 'Title', { req: 1 }), f('kind', 's', 'النوع', 'Kind', { opts: ['Note', 'Idea', 'Research', 'Source', 'Lesson'], def: 'Note' }),
       f('body', 'l', 'المحتوى', 'Content'), f('source', 't', 'المصدر', 'Source'), f('sourceDate', 'd', 'تاريخ المصدر', 'Source date'),
       f('tags', 't', 'وسوم (بفاصلة)', 'Tags (comma separated)'), f('projectId', 'r', 'مرتبط بمشروع', 'Linked project', { to: 'projects' }),
-      f('courseId', 'r', 'مرتبط بمادة', 'Linked course', { to: 'courses' })] }
+      f('courseId', 'r', 'مرتبط بمادة', 'Linked course', { to: 'courses' })] },
+    mailbox: { sys: 'os', private: 1, name: ['صندوق الرسائل والتسليمات', 'Mailbox and handoffs'], one: ['رسالة', 'Message'], fields: [
+      f('title', 't', 'عنوان الرسالة', 'Message title', { req: 1 }),
+      f('channel', 's', 'القناة', 'Channel', { opts: ['Manual', 'Email', 'ChatGPT', 'Claude', 'Grok', 'Copilot', 'Other'], def: 'Manual' }),
+      f('externalId', 't', 'معرّف المصدر', 'External message ID'), f('threadId', 't', 'معرّف المحادثة', 'Thread ID'),
+      f('direction', 's', 'الاتجاه', 'Direction', { opts: ['Incoming', 'Outgoing'], def: 'Incoming' }),
+      f('sender', 't', 'المرسل', 'Sender'), f('recipient', 't', 'المستلم', 'Recipient'),
+      f('status', 's', 'الحالة', 'Status', { opts: ['New', 'Triaged', 'Waiting', 'Actioned', 'Archived', 'Conflict'], def: 'New' }),
+      f('privacy', 's', 'تصنيف الخصوصية', 'Privacy class', { opts: ['Personal', 'Sensitive', 'Restricted', 'Public'], def: 'Personal' }),
+      f('receivedAt', 'd', 'تاريخ الاستلام', 'Received date'), f('summary', 'l', 'الملخص', 'Summary'), f('body', 'l', 'المحتوى', 'Message body'),
+      f('projectId', 'r', 'المشروع المرتبط', 'Linked project', { to: 'projects' })] }
   };
   Object.keys(C).forEach(function (k) {
     C[k].key = k;

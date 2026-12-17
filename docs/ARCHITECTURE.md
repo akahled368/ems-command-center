@@ -112,3 +112,23 @@ The existing `notes` collection is now accessed through `web/js/application/know
 - The service only exposes the existing public `notes` collection. Existing HUM private collections remain excluded from global search by the existing privacy filter.
 - Existing note fields, IDs, timestamps, storage key, schema version, backup/import envelope, and audit behavior are unchanged.
 - The service is a local knowledge-record boundary; it does not fetch or verify external sources and does not synchronize with Notion.
+
+
+## Mailbox & Handoffs bounded context — Stage 7 (2026-12-16)
+
+Mailbox is a local-first, privacy-protected message and handoff register. It is one record per message in the new optional `mailbox` collection; it is not connected to Gmail, Outlook, Notion or agent APIs.
+
+- `web/js/application/mailbox.js` provides list, find, save, remove, thread grouping, duplicate-ID conflict detection and guarded status transitions.
+- Duplicate external IDs are detected within the same channel. Records remain separate; the system never auto-merges or renumbers them.
+- Privacy defaults to `Personal`; the entire mailbox collection is excluded from global search by schema privacy classification.
+- The EMS OS workspace provides a first-class mailbox section with duplicate conflict count and explicit mailbox/add-message links. Message detail exposes workflow actions.
+- Existing stores and backups load without mailbox records as an empty collection. Existing schema version and storage key remain unchanged because the addition is optional and additive; full backup export includes the new collection going forward.
+- The local audit log records creation, edits, removal and status changes through the existing store.
+- No external mail ingestion, live agent report import, or cloud synchronization is implemented.
+
+
+## Persistence failure safeguards — integrated from PR #1 (2026-12-16)
+
+The isolated persistence-failure fix from [PR #1](https://github.com/akahled368/ems-command-center/pull/1) is being carried into the Phase 1–10 integration branch. The storage adapter now treats failed serialization or browser-storage writes as failed operations: it does not replace in-memory state or notify listeners, and it preserves the previous undo snapshot when import/restore writes fail. Undo and reset failures are surfaced instead of being silently treated as success. File-read and storage-unavailable errors have Arabic/English messages.
+
+This change does not make browser localStorage transactional across multiple keys. If rollback itself fails, the operation reports failure and preserves the best available state; it is not an immutable or multi-device recovery system. Validation is pending on the combined integration branch; do not infer success from the standalone PR #1 checks.

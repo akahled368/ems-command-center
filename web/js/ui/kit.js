@@ -8,16 +8,27 @@
   var projects = E.application.createProjects(application.repository, tasks);
   var decisions = E.application.createDecisions(application.repository);
   var knowledge = E.application.createKnowledge(application.repository);
+  var mailbox = E.application.createMailbox(application.repository);
+  var recovery = E.application.createRecovery(application.repository, E.store);
+  var workspaces = E.application.createWorkspaces(application.repository, E.schema);
+  var search = E.application.createSearch({ schema: E.schema, tasks: tasks, knowledge: knowledge, getState: function () { return application.repository.state; }, systems: E.systems.list, getLang: function () { return lang; }, titleOf: function (c, r) { return E.schema.titleOf(E.schema.collections[c], r, function (cc, id) { return application.repository.find(cc, id); }); }, href: function (c, id) { return '#/rec/' + c + '/' + encodeURIComponent(id); } });
   var lang = application.getPreference('ems-lang') === 'en' ? 'en' : 'ar';
 
   var K = E.ui = {
-    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects, decisions: decisions, knowledge: knowledge,
+    storageVolatile: application.storageVolatile, store: application.repository, tasks: tasks, projects: projects, decisions: decisions, knowledge: knowledge, mailbox: mailbox, search: search, recovery: recovery, workspaces: workspaces,
     st: { filter: 'open', query: '', plan: null, restore: null, flash: '', quiz: null, calc: {}, kn: '', persisted: null },
     render: function () {},
     get lang() { return lang; },
     setLang: function (l) { lang = l; application.setPreference('ems-lang', l); }
   };
   K.t = function (k, v) { return E.i18n.t(lang, k, v); };
+  /* Message for a failed action. Marks the next flash as an error so it is not shown like a success. */
+  K.err = function (code, v) {
+    var key = 'err.' + String(code).split(':')[0];
+    if (!E.i18n.strings[key]) key = 'err.generic';
+    K.st.flashBad = true;
+    return K.t(key, v);
+  };
   K.L = function (x) { return Array.isArray(x) ? x[lang === 'en' ? 1 : 0] : x[lang]; };
   K.opt = function (v) { return v ? S.optLabel(lang, v) : ''; };
   K.today = function () {
