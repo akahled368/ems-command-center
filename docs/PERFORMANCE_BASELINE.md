@@ -41,3 +41,16 @@ One GitHub Actions run on 2026-12-16 (Ubuntu 26.04, Node 20), benchmark commit `
 | 500 | 598.96 | 1.198 | 0.87 | 0.73 | 0.03 | 352,899 |
 
 This single-run observation suggests write cost per record rises as the stored state grows, consistent with the current full-state serialization on each write. It is a signal to keep measuring, not yet a threshold or a reason by itself to migrate storage. Cold-load, backup, and integrity timings remained small in this runner. Repeat on equivalent runners before drawing stronger conclusions.
+
+
+## Final Phase 2 integration observation — 2026-12-17
+
+Exact source head `904f08ee74c3b78a7cbef19dbb80848fdaec405f`, GitHub Actions run [50012828844](https://github.com/akahled368/ems-command-center/actions/runs/50012828844), Ubuntu hosted runner. The benchmark ran as the `Synthetic platform benchmark` step on this exact source head; all integrity checks passed.
+
+| Synthetic records | Total writes (ms) | Average write (ms) | Cold load (ms) | Backup (ms) | Integrity (ms) | Backup bytes |
+|---:|---:|---:|---:|---:|---:|---:|
+| 50 | 7.96 | 0.159 | 0.14 | 0.07 | 0.08 | 35,666 |
+| 200 | 59.94 | 0.300 | 0.30 | 0.21 | 0.02 | 141,416 |
+| 500 | 390.83 | 0.782 | 0.68 | 0.53 | 0.03 | 352,916 |
+
+These are measured synthetic in-memory observations from one hosted CI run, not device performance guarantees. Keep the earlier observation above as historical context; this table is the final integration-head measurement and supersedes it for the current baseline.
