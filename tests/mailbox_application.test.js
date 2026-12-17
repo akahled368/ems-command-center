@@ -39,6 +39,15 @@ test('Mailbox defaults to personal privacy and supports thread, channel, status 
   assert.equal(f.mailbox.list({ query: 'architecture' }).length, 1);
 });
 
+test('Mailbox groups linked messages into threads and keeps unthreaded messages separate', () => {
+  const f = fixture();
+  const unthreaded = f.mailbox.save({ title: 'Unthreaded handoff', channel: 'Manual' }).record;
+  const threads = f.mailbox.threads();
+  assert.deepEqual(threads.map(thread => thread.threadId), ['', 'thread-b', 'thread-a']);
+  assert.deepEqual(threads[0].messages.map(message => message.id), [unthreaded.id]);
+  assert.deepEqual(threads[2].messages.map(message => message.id), [f.second.id, f.first.id]);
+});
+
 test('Duplicate external IDs are conflicts, remain separate, and are never auto-merged or renumbered', () => {
   const f = fixture();
   const groups = f.mailbox.duplicateGroups();
@@ -85,13 +94,13 @@ test('Old persisted stores without a mailbox collection load with an empty mailb
 test('Mailbox is excluded from global search and exposed through the OS workspace and offline shell', () => {
   const root = path.join(__dirname, '..');
   const schema = fs.readFileSync(path.join(root, 'web/js/core/schema.js'), 'utf8');
-  const app = fs.readFileSync(path.join(root, 'web/js/ui/app.js'), 'utf8');
+  const search = fs.readFileSync(path.join(root, 'web/js/application/search.js'), 'utf8');
   const modules = fs.readFileSync(path.join(root, 'web/js/ui/modules.js'), 'utf8');
   const records = fs.readFileSync(path.join(root, 'web/js/ui/records.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
   assert.match(schema, /mailbox: \{ sys: 'os', private: 1/);
-  assert.match(app, /if \(sp\.private \|\| sp\.hidden\) return/);
+  assert.ok(search.includes('if (!spec || spec.private || spec.hidden) return;'));
   assert.match(modules, /K\.mailbox\.list\(\)/);
   assert.match(records, /K\.mailbox\.transition\(record\.id, status\)/);
   assert.match(index, /js\/application\/mailbox\.js/);

@@ -24,7 +24,7 @@
     return K.section(K.lang === 'en' ? 'Decision actions' : 'إجراءات القرار', h('div', { class: 'actions' }, transitions.map(function (status) {
       return h('button', { class: 'btn' + (status === 'Approved' ? ' primary' : status === 'Rejected' ? ' danger' : ''), type: 'button', onclick: function () {
         var result = K.decisions.transition(record.id, status);
-        if (result.errors) K.st.flash = result.errors.join(', ');
+        if (result.errors) K.st.flash = K.err(result.errors[0]);
         else K.st.flash = K.lang === 'en' ? 'Decision status updated.' : 'تم تحديث حالة القرار.';
         K.render();
       } }, labels[status]);
@@ -38,7 +38,7 @@
     return K.section(K.lang === 'en' ? 'Message workflow' : 'سير عمل الرسالة', h('div', { class: 'actions' }, transitions.map(function (status) {
       return h('button', { class: 'btn' + (status === 'Actioned' ? ' primary' : status === 'Conflict' ? ' danger' : ''), type: 'button', onclick: function () {
         var result = K.mailbox.transition(record.id, status);
-        if (result.errors) K.st.flash = result.errors.join(', ');
+        if (result.errors) K.st.flash = K.err(result.errors[0]);
         else K.st.flash = K.lang === 'en' ? 'Message status updated.' : 'تم تحديث حالة الرسالة.';
         K.render();
       } }, labels[status]);
@@ -83,7 +83,9 @@
   K.recForm = function (c, rec, preset) {
     var sp = spec(c), v = rec || {};
     var errors = K.errorBox();
-    var fields = sp.fields.filter(function (fl) { return !fl.hidden; }).map(function (fl) {
+    var fields = sp.fields.filter(function (fl) {
+      return !fl.hidden && !(c === 'mailbox' && fl.k === 'status');
+    }).map(function (fl) {
       var val = rec ? rec[fl.k] : (preset && preset[fl.k] !== undefined ? preset[fl.k] : (fl.def || ''));
       var id = 'f-' + fl.k, ctl;
       if (fl.t === 'l') ctl = h('textarea', { name: fl.k, id: id, rows: 3, dir: 'auto' }, val || '');
@@ -124,14 +126,14 @@
     return h('button', { class: 'btn danger', onclick: function () {
       if (!root.confirm(t('delete.confirm'))) return;
       var res = removeRecord(c, id);
-      if (res.error) { K.st.flash = res.error === 'in-use' ? t('err.in-use', { x: res.blockers.map(function (b) { return K.L(spec(b).name); }).join('، ') }) : t('err.' + res.error); K.render(); return; }
+      if (res.error) { K.st.flash = res.error === 'in-use' ? K.err('in-use', { x: res.blockers.map(function (b) { return K.L(spec(b).name); }).join('، ') }) : K.err(res.error); K.render(); return; }
       K.st.flash = t('deleted');
       if (location.hash === backHash) K.render(); else location.hash = backHash;
     } }, t('delete'));
   };
 
   K.historyBlock = function (c, id) {
-    var items = store.state.audit.filter(function (a) { return a.id === id && a.coll === c; }).slice().reverse();
+    var items = K.recovery.history({ coll: c, id: id });
     return K.section(t('history'), items.length ? h('ul', { class: 'plain muted small' }, items.map(function (a) {
       return h('li', null, K.bdi(a.at.slice(0, 16).replace('T', ' ')), ' · ', K.bdi(a.action),
         a.fields && a.fields.length ? ' · ' + a.fields.map(function (f) { return E.i18n.strings['f.' + f.field] ? t('f.' + f.field) : f.field; }).join('، ') : '');
@@ -175,7 +177,16 @@
     var sp = spec(c);
     if (!sp || sp.hidden) return null;
     var records = listRecords(c).slice().reverse();
-    return [h('div', { class: 'block-head' }, h('h1', null, K.L(sp.name)), K.btnLink('#/add/' + c, t('add'), 'primary')), K.recList(c, records),
+    var body = c === 'mailbox' ? K.mailbox.threads().map(function (thread) {
+      var title = thread.threadId
+        ? (K.lang === 'en' ? 'Thread: ' : 'محادثة: ') + thread.threadId
+        : (K.lang === 'en' ? 'Unthreaded message' : 'رسالة بلا محادثة');
+      return h('section', { class: 'panel mailbox-thread' },
+        h('h2', { dir: 'auto' }, title),
+        h('ul', { class: 'list' }, thread.messages.map(function (message) { return K.recRow('mailbox', message); })));
+    }) : [K.recList(c, records)];
+    if (c === 'mailbox' && !body.length) body = [K.empty(t('empty.records'))];
+    return [h('div', { class: 'block-head' }, h('h1', null, K.L(sp.name)), K.btnLink('#/add/' + c, t('add'), 'primary')), body,
       h('p', null, K.a('#/system/' + sp.sys, 'backlink', t('back')))];
   };
 

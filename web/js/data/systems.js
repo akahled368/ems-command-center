@@ -30,16 +30,11 @@
         [['اقتصاديات الوحدة وتحليل الحساسية', 'Unit economics and sensitivity'], ['نماذج وسيناريوهات مالية', 'Financial models and scenarios']],
         'ليس نظامًا مسجّلًا في Notion (قرار 2026-11-09)؛ موجود كخيار للمهام فقط.',
         'Not a registered system in Notion (2026-11-09 decision); it exists only as a task option.'),
-      s('health', 'EMS HEALTH', null, 'الصحة والطاقة البدنية', 'Health and Capacity',
-        'النشاط والنوم والعادات. وحدة خاصة ومعزولة، بلا تشخيص طبي.', 'Activity, sleep and habits. Private, isolated, no medical diagnosis.',
-        [['نوم ونشاط وتغذية (اختياري ومعزول)', 'Sleep, activity and nutrition (optional, isolated)']],
-        'غير منفذ: لا يحفظ أي بيانات صحية. في Notion تغطي «EMS HUM» هذا المجال.',
-        'Not built: stores no health data. In Notion this domain sits under "EMS HUM".'),
-      s('human', 'EMS HUMAN', null, 'تنمية القدرات', 'Human Development',
-        'المهارات والتفاوض والتفكير المنظومي وإدارة العمليات.', 'Skills, negotiation, systems thinking and operations.',
-        [['تقييمات عملية للقدرات', 'Practical capability assessments']],
-        'يقابل «EMS HUM» في Notion (قيد التجهيز)؛ هذه الوحدة غير مسجلة هناك باسمها.',
-        'Corresponds to "EMS HUM" in Notion (Preparing); this module is not registered there under this name.'),
+      s('human', 'EMS HUM', 'Preparing', 'الأداء والقدرات البشرية', 'Human Performance',
+        'العادات والمهارات والتفاوض والتفكير المنظومي وإدارة الطاقة.', 'Habits, skills, negotiation, systems thinking and personal capacity.',
+        [['تنمية المهارات والقدرات', 'Skills and capability development'], ['الصحة والنشاط (غير منفذ بعد)', 'Health and activity (not implemented yet)']],
+        'هذا هو نظام EMS HUM المعتمد في دليل Notion. سجلات العادات والأهداف والمهارات متاحة محليًا؛ تتبع الصحة التفصيلي غير منفذ.',
+        'This is the canonical EMS HUM system in Notion. Habits, goals and skills are available locally; detailed health tracking is not implemented.'),
       s('int', 'EMS INT', 'Preparing', 'البحث والاستخبارات', 'Intelligence and Research',
         'أسئلة البحث والمصادر وتقييم الأدلة.', 'Research questions, sources and evidence.',
         [['سجل المصادر والتواريخ', 'Sources with dates']]),
@@ -57,7 +52,7 @@
     ],
     /* Which module shows a task with this owning-system value. */
     forTaskSystem: function (value) {
-      var v = value === 'EMS HUM' ? 'EMS HUMAN' : value;
+      var v = value === 'EMS HUMAN' ? 'EMS HUM' : value;
       return this.list.filter(function (x) { return x.code === v; })[0] || null;
     },
     taskOptions: ['EMS ALL', 'EMS OS', 'EMS ACA', 'EMS BUS', 'EMS FIN', 'EMS HUM', 'EMS INT', 'EMS NBL']
