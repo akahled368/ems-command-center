@@ -90,6 +90,68 @@ test('restore replaces everything, shows what is removed, and can be undone once
   assert.strictEqual(s.state.tasks.length, 1);
 });
 
+test('undo storage failures preserve the current restore and keep its undo copy', () => {
+  const mem = E.store.memoryStorage();
+  let failMain = false, failUndoRemoval = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem(key, value) {
+      if (failMain && key === E.store.KEY) throw new Error('quota');
+      mem.setItem(key, value);
+    },
+    removeItem(key) {
+      if (failUndoRemoval && key === E.store.PREV) throw new Error('denied');
+      mem.removeItem(key);
+    }
+  };
+  const src = mk();
+  ok(src.saveRecord('courses', { title: 'Backup course' }));
+  const s = mk(storage);
+  ok(s.saveRecord('courses', { title: 'Current course' }));
+  ok(s.restoreAll(E.store.parseImport(src.exportBackup(), NOW)));
+  const current = JSON.parse(mem.getItem(E.store.KEY));
+  const undo = mem.getItem(E.store.PREV);
+  failMain = true;
+  assert.deepStrictEqual(s.undoImport(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, current);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), current);
+  assert.strictEqual(mem.getItem(E.store.PREV), undo);
+  failMain = false;
+  failUndoRemoval = true;
+  assert.deepStrictEqual(s.undoImport(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, current);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), current);
+  assert.strictEqual(mem.getItem(E.store.PREV), undo);
+  failUndoRemoval = false;
+  ok(s.undoImport());
+  assert.deepStrictEqual(s.state.courses.map((c) => c.title), ['Current course']);
+});
+
+test('a failed reset keeps the in-memory data and the saved data', () => {
+  const mem = E.store.memoryStorage();
+  let failKeyRemoval = false;
+  const storage = {
+    getItem: mem.getItem.bind(mem),
+    setItem: mem.setItem.bind(mem),
+    removeItem(key) {
+      if (failKeyRemoval && key === E.store.KEY) throw new Error('denied');
+      mem.removeItem(key);
+    }
+  };
+  const s = mk(storage);
+  ok(s.saveRecord('courses', { title: 'Keep me' }));
+  mem.setItem(E.store.PREV, 'older-undo');
+  const before = JSON.parse(mem.getItem(E.store.KEY));
+  let notified = 0;
+  s.onChange(() => { notified++; });
+  failKeyRemoval = true;
+  assert.deepStrictEqual(s.reset(), { error: 'storage-unavailable' });
+  assert.deepStrictEqual(s.state, before);
+  assert.deepStrictEqual(JSON.parse(mem.getItem(E.store.KEY)), before);
+  assert.strictEqual(mem.getItem(E.store.PREV), 'older-undo');
+  assert.strictEqual(notified, 0);
+});
+
 test('restore and import refuse files that would break relationships or are the wrong kind', () => {
   const s = mk();
   const broken = JSON.stringify({ schema: E.store.SCHEMA, tasks: [], assessments: [{ title: 'Q', courseId: 'missing', score: 1, maxScore: 2 }] });
@@ -110,6 +172,42 @@ test('GPA is credit-weighted and the scenario maths is reproducible', () => {
   const u = E.calc.requiredAverage(3, 60, 15, 3.5, 4);
   assert.deepStrictEqual([u.needed, u.reachable, u.bestPossible], [5.5, false, 3.2]);
   assert.strictEqual(E.calc.requiredAverage(3, 60, 0, 3.5, 4).error, 'bad-input');
+});
+
+test('GPA replacement adjusts quality points without double-counting repeated credits', () => {
+  const r = E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4);
+  assert.deepStrictEqual([r.adjustedGpa, r.adjustedCredits, r.replacementCredits, r.needed, r.reachable], [3.15, 60, 3, 3.4, true]);
+  assert.strictEqual(r.bestPossible, 3.32);
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 },
+    { courseId: 'eco301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'duplicate-replacement');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 2, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 1, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'replacement-credits-exceed-current');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 5, newGradePoints: 4 }
+  ], 15, 3.2, 4).error, 'bad-replacement');
+  assert.strictEqual(E.calc.requiredAverageWithReplacement(3, 60, [], 0, 3.2, 4).needed, null);
+});
+
+test('home performance counts recent audit transitions and current workload accurately', () => {
+  const tasks = [
+    { status: 'In progress', blocker: 'Waiting for input', due: '2026-12-14' },
+    { status: 'Not started', blocker: '', due: '' },
+    { status: 'Done', blocker: '', due: '' }
+  ];
+  const audit = [
+    { at: '2026-12-15T09:00:00.000Z', action: 'create', coll: 'tasks' },
+    { at: '2026-12-13T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'In progress', after: 'Done' }] },
+    { at: '2026-12-12T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'Done', after: 'In progress' }] },
+    { at: '2026-12-01T09:00:00.000Z', action: 'update', coll: 'tasks', fields: [{ field: 'status', before: 'In progress', after: 'Done' }] },
+    { at: 'not-a-date', action: 'create', coll: 'tasks' }
+  ];
+  const p = E.calc.taskPerformance(tasks, audit, TODAY);
+  assert.deepStrictEqual(p, { created7d: 1, started7d: 1, completed7d: 1, reopened7d: 1, open: 2, active: 1, blocked: 1, overdue: 1, doneTotal: 1 });
 });
 
 test('study priorities explain themselves and rank deterministically', () => {
