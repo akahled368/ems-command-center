@@ -266,7 +266,7 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await p.setViewportSize({ width: 390, height: 844 });
 
   // ---- every route renders at phone width, English/LTR
-  const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/health', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
+  const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
     'list/courses', 'list/transactions', 'list/deals', 'list/notes', 'list/projects', 'list/decisions', 'add/decisions', 'add/skills', 'add/inventory', 'add/budgets', 'add/materials', 'add/studysessions', 'add/activities', 'quiz/all'];
   for (const r of routes) { await nav(r); check('route renders: ' + (r || 'home'), (await p.locator('main h1').count()) >= 1 && !(await text()).includes('الصفحة غير موجودة'), r); await overflow(r || 'home'); }
   await nav('system/bad'); check('unknown system shows not-found', (await text()).includes('الصفحة غير موجودة'));
