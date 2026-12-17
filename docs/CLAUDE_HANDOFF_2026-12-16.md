@@ -266,3 +266,16 @@ Merge order was top-down (each PR's head already contained the lower branches), 
 **Import Review:** already implemented (not as PR #5's description states): `web/js/ui/archive-review.js` (synthetic fixtures, privacy-hidden by default, duplicate Mailbox IDs preserved) and `web/js/ui/package-review.js` (route `#/review`, in-memory, read-only). Covered by `tests/archive_review.test.js`, `tests/package_review.test.js` and the E2E Import Review block.
 
 **Package v2:** `ems-history-package-v2-2026-12-16.zip` not available in the workspace, repository or Notion; dry-run not run, nothing substituted.
+
+
+## 19. Final Phase 2 integration handoff — 2026-12-17
+
+- Final integration branch: `feature/command-center-phase-2`.
+- Validated source head: `904f08ee74c3b78a7cbef19dbb80848fdaec405f`; final docs-only commit at handoff was on top of merge `9681b9c1546a93d253bfa607fa8f1ac558891b6d`.
+- `main` remains `1a3bbdccf4f5273c6d3dc6fea1c0c8c5642e3105`; no Production deployment or historical package import.
+- Exact-head GitHub Actions push run [50012828844](https://github.com/akahled368/ems-command-center/actions/runs/50012828844) passed. Node 127/127; Handoff Guard 59; historical-ingestion 45; Archive Store foundation 16; browser E2E 152/152 across iPhone 13 and desktop Chromium viewports; Python compilation, actionlint, whitespace, Gitleaks and OSV steps passed.
+- Exact-head synthetic benchmark: 50 records — writes 7.96 ms, average 0.159 ms, cold load 0.14 ms, backup 0.07 ms, integrity 0.08 ms, 35,666 backup bytes; 200 — 59.94 ms, 0.300 ms average, 0.30 ms cold load, 0.21 ms backup, 0.02 ms integrity, 141,416 bytes; 500 — 390.83 ms, 0.782 ms average, 0.68 ms cold load, 0.53 ms backup, 0.03 ms integrity, 352,916 bytes. All integrity checks passed. Full table: `docs/PERFORMANCE_BASELINE.md`.
+- Historical v2 ZIP `ems-history-package-v2-2026-12-16.zip` (package ID `ems-history-handoff-2026-12-16-v2`) was not available in the repository, Claude workspace or Notion search results; exact CLI dry-run remains blocked. Do not substitute the v1 package or rebuild and label it as the original v2.
+- Protected Vercel Preview remains blocked because no authorized Vercel deployment route/access was available. The old Preview URL is not current evidence. Local run: `python3 -m http.server 8765 --directory web`.
+- Physical iPhone Safari and installed-PWA validation remains owner-only; Chromium E2E is not a substitute.
+- PR #1 remains open and should be closed by the owner as superseded if the owner accepts the documented disposition. PR #2 remains an unimplemented proposal. No branch deletion or permission changes.
