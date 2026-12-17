@@ -1004,10 +1004,18 @@ def _inspect_package(package_dir: str | Path) -> dict[str, Any]:
     }
 
 
+def _report_digest(report: dict[str, Any]) -> str:
+    canonical = json.dumps(
+        report, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+        allow_nan=False,
+    ).encode("ascii")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def redacted_report(result: dict[str, Any]) -> dict[str, Any]:
     """Return only line references, codes and aggregate counts; never source content."""
     report = result["report"]
-    return {
+    redacted = {
         "dry_run_only": True,
         "live_store_modified": False,
         "package_version": report["package_version"],
@@ -1023,6 +1031,8 @@ def redacted_report(result: dict[str, Any]) -> dict[str, Any]:
         "relationships": report["relationships"],
         "issues": report["issues"],
     }
+    redacted["report_sha256"] = _report_digest(redacted)
+    return redacted
 
 
 def render_report(result: dict[str, Any]) -> str:
@@ -1055,6 +1065,7 @@ def render_report(result: dict[str, Any]) -> str:
         + f"declared={counts.get('relationships_declared', 0)}, "
         + f"resolved={counts.get('relationships_resolved', 0)}, "
         + f"missing-evidence={counts.get('relationships_missing_evidence', 0)}",
+        "Report SHA-256 (unsigned; not an approval): " + report["report_sha256"],
     ]
     for item in report["record_outcomes"]:
         codes = ",".join(item["issue_codes"]) or "none"

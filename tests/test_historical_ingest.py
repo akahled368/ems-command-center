@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tools.historical_ingest.dry_run import (
     PackageError,
+    _report_digest,
     inspect_package,
     main,
     redacted_report,
@@ -86,6 +87,52 @@ class HistoricalIngestionDryRunTests(_PackageCase):
         self.assertNotIn("Synthetic planning note", rendered)
         self.assertNotIn("SYN-SOURCE-1", json.dumps(redacted_report(result)))
         self.assertIn("no application data modified", rendered)
+
+    def test_report_digest_is_stable_and_covers_the_redacted_report(self):
+        result = inspect_package(self.package)
+        redacted = redacted_report(result)
+        digest = redacted.pop("report_sha256")
+        canonical = json.dumps(
+            redacted, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii")
+        self.assertRegex(digest, r"^[a-f0-9]{64}$")
+        self.assertEqual(digest, hashlib.sha256(canonical).hexdigest())
+        self.assertEqual(
+            digest,
+            redacted_report(inspect_package(self.package))["report_sha256"],
+        )
+        rendered = render_report(result)
+        self.assertIn(digest, rendered)
+        self.assertIn("unsigned; not an approval", rendered)
+
+        with (self.package / "records.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write("not json\n")
+        changed_digest = redacted_report(inspect_package(self.package))["report_sha256"]
+        self.assertNotEqual(digest, changed_digest)
+
+    def test_report_digest_sorts_keys_and_preserves_optional_field_semantics(self):
+        first = {
+            "counts": {"warning": 1, "error": 0},
+            "issues": [{"code": "sample", "where": None}],
+            "optional": None,
+        }
+        reordered = {
+            "optional": None,
+            "issues": [{"where": None, "code": "sample"}],
+            "counts": {"error": 0, "warning": 1},
+        }
+        self.assertEqual(_report_digest(first), _report_digest(reordered))
+        self.assertNotEqual(
+            _report_digest(first),
+            _report_digest({"counts": first["counts"], "issues": first["issues"]}),
+        )
+        self.assertNotEqual(
+            _report_digest(first),
+            _report_digest({**first, "optional": False}),
+        )
+        with self.assertRaises(ValueError):
+            _report_digest({"invalid": float("nan")})
 
     def test_invalid_jsonl_and_missing_provenance_are_reported(self):
         records = self.records()
@@ -406,6 +453,20 @@ class HistoricalIngestionHardeningTests(_PackageCase):
                 inspect_package(bad)
             self.assertTrue(ctx.exception.code.startswith("package-directory"))
 
+    def test_cli_json_adds_digest_without_removing_existing_report_fields(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main([str(self.package), "--json"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertTrue({
+            "dry_run_only", "live_store_modified", "package_version",
+            "records_seen", "records_parsed", "counts", "record_outcomes",
+            "duplicate_candidates", "relationships", "issues",
+        }.issubset(report))
+        self.assertRegex(report["report_sha256"], r"^[a-f0-9]{64}$")
+        self.assertIs(report["dry_run_only"], True)
+        self.assertIs(report["live_store_modified"], False)
+
     def test_invalid_utf8_surrogates_and_huge_numbers_do_not_crash(self):
         lines = [
             b'{"record_id":"R1","title":"\xff\xfe bad bytes"}\n',
@@ -566,7 +627,9 @@ class HistoricalIngestionHardeningTests(_PackageCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             main([str(self.package), "--json"])
-        self.assertIs(json.loads(out.getvalue())["live_store_modified"], False)
+        cli_report = json.loads(out.getvalue())
+        self.assertIs(cli_report["live_store_modified"], False)
+        self.assertRegex(cli_report["report_sha256"], r"^[a-f0-9]{64}$")
         import tools.historical_ingest.dry_run as dr
         self.assertFalse([n for n in dir(dr) if n.lower() in ("apply", "import_package", "write_store", "commit")])
         src = Path(dr.__file__).read_text(encoding="utf-8")

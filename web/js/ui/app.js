@@ -5,6 +5,13 @@
   var h = K.h, t = K.t, store = K.store, st = K.st;
   var C = E.calc;
 
+  /* Local metric renderer for the home performance panel. */
+  function stat(label, value) {
+    return h('div', { class: 'stat' },
+      h('span', { class: 'stat-l' }, label),
+      h('strong', { class: 'stat-v' }, value));
+  }
+
   /* ---------- tasks ---------- */
   function taskRow(task, detail) {
     var late = task.due && M.isOpen(task) && task.due < K.today();
@@ -27,13 +34,16 @@
       var file = input.files[0];
       if (!file) return;
       file.text().then(function (content) {
-        var parsed = E.store.parseImport(content, new Date().toISOString());
+        var parsed = K.recovery.parseImport(content, new Date().toISOString());
         st.plan = null; st.restore = null;
-        if (parsed.error) st.flash = t('err.' + parsed.error);
+        if (parsed.error) st.flash = K.err(parsed.error);
         else if (mode === 'restore') {
-          if (!parsed.full) st.flash = t('err.not-full');
-          else st.restore = { parsed: parsed, plan: E.store.planRestore(store.state, parsed) };
-        } else st.plan = E.store.planImport(store.state, parsed);
+          if (!parsed.full) st.flash = K.err('not-full');
+          else st.restore = { parsed: parsed, plan: K.recovery.planRestore(parsed) };
+        } else st.plan = K.recovery.planImport(parsed);
+        if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
+      }, function () {
+        st.plan = null; st.restore = null; st.flash = K.err('file-read');
         if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
       });
     } });
@@ -43,8 +53,8 @@
   function importPreview() {
     var p = st.plan;
     function apply(replace) {
-      var res = store.applyImport(p, replace);
-      st.plan = null; st.flash = res.error ? t('err.' + res.error) : t('import.done'); K.render();
+      var res = K.recovery.applyImport(p, replace);
+      st.plan = null; st.flash = res.error ? K.err(res.error) : t('import.done'); K.render();
     }
     var per = {};
     p.add.forEach(function (a) { per[a.coll] = (per[a.coll] || 0) + 1; });
@@ -69,23 +79,64 @@
       h('div', { class: 'actions' },
         r.plan.valid ? h('button', { class: 'btn danger', onclick: function () {
           if (!root.confirm(t('restore.confirm'))) return;
-          var res = store.restoreAll(r.parsed);
-          st.restore = null; st.flash = res.error ? t('err.' + res.error) : t('restore.done'); K.render();
+          var res = K.recovery.restoreAll(r.parsed);
+          st.restore = null; st.flash = res.error ? K.err(res.error) : t('restore.done'); K.render();
         } }, t('restore.apply')) : null,
         h('button', { class: 'btn', onclick: function () { st.restore = null; K.render(); } }, t('cancel')))));
   }
 
   /* ---------- home ---------- */
   function home() {
-    var s = store.state, today = K.today(), c = M.cockpit(s.tasks, today);
+    var s = store.state, taskItems = K.tasks.list(), today = K.today(), c = M.cockpit(taskItems, today);
     var visible = S.order.filter(function (k) { return !S.collections[k].private && !S.collections[k].hidden; });
-    var hasData = s.tasks.length || visible.some(function (k) { return s[k].length; });
-    var out = [h('h1', null, t('home.title')), h('p', { class: 'muted' }, K.bdi(today), ' · ', t('mode'))];
+    var hasData = taskItems.length || visible.some(function (k) { return s[k].length; });
+    var openCount = taskItems.filter(M.isOpen).length;
+    var out = [
+      h('section', { class: 'dashboard-hero' },
+        h('div', { class: 'hero-content' },
+          h('span', { class: 'hero-kicker' }, 'EMS  /  ECONOMIC MINDSET SYSTEM'),
+          h('h1', null, t('home.title')),
+          h('p', { class: 'hero-subtitle' }, K.lang === 'en'
+            ? 'One operating view for your priorities, systems and next moves.'
+            : 'مساحة تشغيل واحدة تجمع أولوياتك وأنظمتك والخطوة التالية.'),
+          h('div', { class: 'hero-actions' },
+            h('a', { class: 'btn primary', href: '#/new' }, K.lang === 'en' ? '＋ New task' : '＋ مهمة جديدة'),
+            h('a', { class: 'btn hero-secondary', href: '#/tasks' }, K.lang === 'en' ? 'View tasks' : 'عرض المهام'))),
+        h('div', { class: 'hero-side' },
+          h('span', { class: 'hero-orbit orbit-one' }),
+          h('span', { class: 'hero-orbit orbit-two' }),
+          h('span', { class: 'hero-monogram' }, 'EMS'),
+          h('span', { class: 'hero-date' }, K.bdi(today)),
+          h('span', { class: 'hero-mode' }, t('mode')))),
+      h('section', { class: 'dashboard-metrics', 'aria-label': K.lang === 'en' ? 'Operating metrics' : 'مؤشرات التشغيل' },
+        h('article', { class: 'metric-card metric-primary' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Open tasks' : 'المهام المفتوحة'),
+          h('strong', { class: 'metric-value' }, String(openCount)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'In your workspace' : 'داخل مساحة العمل')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Priority P1' : 'أولوية قصوى'),
+          h('strong', { class: 'metric-value' }, String(c.p1Active)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Needs attention' : 'تحتاج انتباهك')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Blocked' : 'المهام المتعطلة'),
+          h('strong', { class: 'metric-value' }, String(c.blocked.length)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Waiting for a next move' : 'تنتظر خطوة لفك التعطيل')),
+        h('article', { class: 'metric-card' },
+          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Overdue' : 'المهام المتأخرة'),
+          h('strong', { class: 'metric-value' }, String(c.overdue.length)),
+          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Past their due date' : 'تجاوزت موعدها')))
+    ];
+    var systemsBlock = K.section(t('home.systems'), [
+      systemList(),
+      h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))
+    ]);
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
+      out.push(systemsBlock);
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
           h('button', { class: 'btn', onclick: function () {
-            store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            var res = store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
+            if (res.error) { st.flash = K.err(res.error); K.render(); }
           } }, t('start.demo')))));
     } else {
       out.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
@@ -100,19 +151,33 @@
         dated.length || exams.length ? h('ul', { class: 'list' }, dated.map(function (x) { return taskRow(x); }), exams.map(function (a) { return K.recRow('assessments', a); })) : K.empty(t('home.nodeadlines')),
         c.noDue.length ? h('p', { class: 'muted' }, t('home.nodue', { n: c.noDue.length })) : null]));
       out.push(K.section(t('home.next'), taskList(c.nextActions, 'empty.next', 'nextAction')));
+      /* Work that needs action comes first; the system cards follow and stay one scroll away (and under "Systems"). */
+      out.push(systemsBlock);
       out.push(K.section(t('home.active'), taskList(c.active)));
       out.push(K.projectBlock(''));
       out.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
     }
-    out.push(K.section(t('home.systems'), [systemList(), h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))]));
-    out.push(K.section(t('home.performance'), K.empty(t('home.noperf'))));
-    return out;
+    var performance = C.taskPerformance(taskItems, s.audit || [], today);
+    out.push(K.section(t('home.performance'), h('div', { class: 'stats' },
+      stat(K.lang === 'en' ? 'Completed · 7 days' : 'أُنجزت · ٧ أيام', String(performance.completed7d)),
+      stat(K.lang === 'en' ? 'Started · 7 days' : 'بدأت · ٧ أيام', String(performance.started7d)),
+      stat(K.lang === 'en' ? 'Created · 7 days' : 'أُضيفت · ٧ أيام', String(performance.created7d)),
+      stat(K.lang === 'en' ? 'Open tasks' : 'مهام مفتوحة', String(performance.open)),
+      stat(K.lang === 'en' ? 'Blocked' : 'متعطلة', String(performance.blocked)),
+      stat(K.lang === 'en' ? 'Overdue' : 'متأخرة', String(performance.overdue)))));
+    return h('div', { class: 'dashboard' }, out);
   }
 
   function systemList() {
-    return h('ul', { class: 'list systems' }, E.systems.list.map(function (s) {
-      return h('li', null, h('a', { class: 'row sys', href: '#/system/' + s.id }, h('span', { class: 'sys-code' }, K.bdi(s.code)),
-        h('span', { class: 'sys-name' }, K.L(s.name)), K.statusBadge(s.status)));
+    return h('div', { class: 'systems-grid' }, E.systems.list.map(function (s) {
+      var status = s.status
+        ? K.statusBadge(s.status)
+        : K.badge(K.lang === 'en' ? 'Not in registry' : 'غير مسجل في الدليل', 'warn');
+      return h('a', { class: 'system-card', href: '#/system/' + s.id },
+        h('span', { class: 'system-card-head' }, h('span', { class: 'sys-code' }, K.bdi(s.code)), status),
+        h('strong', { class: 'sys-name' }, K.L(s.name)),
+        h('span', { class: 'system-card-purpose' }, K.L(s.purpose)),
+        h('span', { class: 'system-card-open' }, K.lang === 'en' ? 'Open workspace' : 'افتح مساحة النظام'));
     }));
   }
   function systemsView() {
@@ -131,7 +196,7 @@
     var filters = { open: M.isOpen, blocked: function (x) { return M.isOpen(x) && !!x.blocker; },
       done: function (x) { return x.status === 'Done'; }, all: function () { return true; } };
     var order = { P1: 0, P2: 1, P3: 2 };
-    var list = store.state.tasks.filter(filters[st.filter]).sort(function (a, b) { return order[a.priority] - order[b.priority]; });
+    var list = K.tasks.list().filter(filters[st.filter]).sort(function (a, b) { return order[a.priority] - order[b.priority]; });
     return [
       h('div', { class: 'block-head' }, h('h1', null, t('tasks.title')), h('a', { class: 'btn primary', href: '#/new' }, t('tasks.new'))),
       h('div', { class: 'chips', role: 'group' }, Object.keys(filters).map(function (k) {
@@ -161,7 +226,7 @@
       var data = task ? { id: task.id } : {};
       new FormData(form).forEach(function (value, key) { data[key] = value; });
       ['nextAction', 'acceptance', 'blocker', 'evidence'].forEach(function (k) { if (task && task[k] === true && !data[k].trim()) data[k] = true; });
-      var res = store.saveTask(data);
+      var res = K.tasks.save(data);
       if (res.errors) { errors.show(res.errors); return; }
       st.flash = t('saved');
       var target = '#/task/' + encodeURIComponent(res.task.id);
@@ -174,7 +239,7 @@
         control('priority', select('priority', M.PRIORITY.map(function (p) { return [p, p]; }), v.priority)),
         control('due', h('input', { type: 'date', name: 'due', id: 'f-due', value: v.due }))),
       textArea('nextAction'), textArea('blocker'), textArea('acceptance'), textArea('evidence'),
-      control('projectId', select('projectId', [['', t('none')]].concat(store.state.projects.map(function (p) { return [p.id, p.title]; })), v.projectId)),
+      control('projectId', select('projectId', [['', t('none')]].concat(K.projects.list().map(function (p) { return [p.id, p.title]; })), v.projectId)),
       control('label', select('label', M.LABELS.filter(function (l) { return l !== 'mock' || v.label === 'mock'; }).map(function (l) { return [l, t('label.' + l)]; }), v.label)),
       errors,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'submit' }, t('save')),
@@ -182,7 +247,7 @@
     return form;
   }
 
-  function findTask(id) { return store.find('tasks', id); }
+  function findTask(id) { return K.tasks.find(id); }
   function linkify(value) {
     if (/^https?:\/\/\S+$/.test(value)) return h('a', { href: value, rel: 'noopener noreferrer', target: '_blank' }, K.bdi(value));
     return value;
@@ -190,11 +255,11 @@
   function taskView(id) {
     var task = findTask(id);
     if (!task) return notFound();
-    var project = store.find('projects', task.projectId);
+    var project = K.projects.find(task.projectId);
     function focusBtn(value, key) {
       return h('button', { class: 'btn' + (task.focus === value && value ? ' on' : ''), onclick: function () {
-        var res = store.setFocus(task.id, value);
-        if (res.error) { st.flash = t('err.' + res.error); K.render(); }
+        var res = K.tasks.setFocus(task.id, value);
+        if (res.error) { st.flash = K.err(res.error); K.render(); }
       } }, t(key));
     }
     var rows = ['nextAction', 'blocker', 'acceptance', 'evidence', 'due', 'source'].filter(function (k) { return task[k]; })
@@ -212,24 +277,7 @@
   }
 
   /* ---------- search ---------- */
-  function searchDocs() {
-    var s = store.state;
-    var docs = s.tasks.map(function (x) {
-      return { kind: 'task', title: x.title, href: '#/task/' + encodeURIComponent(x.id),
-        text: [x.system, x.nextAction, x.blocker, x.acceptance, x.evidence].filter(function (v) { return typeof v === 'string'; }).join(' ') };
-    });
-    S.order.forEach(function (c) {
-      var sp = S.collections[c];
-      if (sp.private || sp.hidden) return;   /* private modules stay out of global search */
-      s[c].forEach(function (r) {
-        docs.push({ kind: c, title: K.recTitle(c, r), href: K.recHref(c, r.id),
-          text: sp.fields.filter(function (f) { return f.t === 't' || f.t === 'l' || f.t === 's'; }).map(function (f) { return r[f.k]; }).join(' ') });
-      });
-    });
-    return docs.concat(E.systems.list.map(function (x) {
-      return { kind: 'system', title: x.name[K.lang], href: '#/system/' + x.id, text: [x.code, x.name.ar, x.name.en, x.purpose.ar, x.purpose.en].join(' ') };
-    }));
-  }
+  function searchDocs() { return K.search.documents(); }
   function kindLabel(k) { return k === 'task' || k === 'system' ? t('kind.' + k) : K.L(S.collections[k].one); }
   function searchView() {
     var results = h('div', { 'aria-live': 'polite' });
@@ -248,35 +296,43 @@
 
   /* ---------- more ---------- */
   function moreView() {
-    var corrupt = store.status === 'corrupt', s = store.state;
+    var corrupt = K.recovery.status() === 'corrupt', s = store.state;
     var counts = E.store.COLLS.filter(function (c) { return s[c].length; }).map(function (c) {
       return (c === 'tasks' ? t('tasks.title') : K.L(S.collections[c].name)) + ': ' + s[c].length;
     });
-    var bad = store.integrity();
+    var bad = K.recovery.integrity();
     return [
       h('h1', null, t('nav.more')),
       st.restore ? restorePreview() : null, st.plan ? importPreview() : null,
       K.section(t('more.data'), h('div', { class: 'panel' }, h('p', null, t('more.where')),
-        h('p', { class: 'muted small' }, t('more.size', { n: Math.round(store.bytes() / 1024) }), ' · ',
+        h('p', { class: 'muted small' }, t('more.size', { n: Math.round(K.recovery.bytes() / 1024) }), ' · ',
           st.persisted === null ? t('more.persist.unknown') : st.persisted ? t('more.persist.yes') : t('more.persist.no')),
         counts.length ? h('p', { class: 'muted small' }, counts.join(' · ')) : K.empty(t('more.nodata')),
         h('p', { class: bad.length ? 'notice bad' : 'muted small' }, bad.length ? t('more.integrity.bad', { n: bad.length }) : t('more.integrity.ok')))),
       K.section(t('more.backup.title'), h('div', { class: 'panel' }, h('p', { class: 'muted' }, t('more.backup.body')), h('div', { class: 'stack' },
-        corrupt ? h('button', { class: 'btn', onclick: function () { K.download('ems-raw.json', store.raw()); } }, t('more.raw')) : [
-          h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', store.exportBackup()); } }, t('more.backup')),
+        corrupt ? h('button', { class: 'btn', onclick: function () {
+          var raw = K.recovery.raw();
+          if (raw === null) { st.flash = K.err('storage-unavailable'); K.render(); return; }
+          K.download('ems-raw.json', raw);
+        } }, t('more.raw')) : [
+          h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', K.recovery.exportBackup()); } }, t('more.backup')),
           importControl(t('more.restore'), 'restore'), importControl(t('more.import'), 'import'),
           h('button', { class: 'btn', onclick: function () { K.download('tasks.json', store.exportGuardTasks()); } }, t('more.guard')),
-          store.hasUndo() ? h('button', { class: 'btn', onclick: function () {
+          K.recovery.hasUndo() ? h('button', { class: 'btn', onclick: function () {
             if (!root.confirm(t('undo.confirm'))) return;
-            var r = store.undoImport(); st.flash = r.error ? t('err.' + r.error) : t('undo.done'); K.render();
+            var r = K.recovery.undoImport(); st.flash = r.error ? K.err(r.error) : t('undo.done'); K.render();
           } }, t('undo')) : null]))),
+      h('p', null, h('a', { class: 'btn', href: '#/review' }, t('more.review'))),
       section2(corrupt),
       K.section(t('more.about'), h('p', null, t('more.about.body')))
     ];
   }
   function section2(corrupt) {
     return K.section(t('more.danger'), h('div', { class: 'panel' }, h('button', { class: 'btn danger', onclick: function () {
-      if (root.confirm(t('more.reset.confirm'))) store.reset();
+      if (root.confirm(t('more.reset.confirm'))) {
+        var res = store.reset();
+        if (res.error) { st.flash = K.err(res.error); K.render(); }
+      }
     } }, t('more.reset'))));
   }
 
@@ -286,6 +342,7 @@
   var NAV = [['home', '#/', 'M3 11l9-8 9 8v10h-6v-6H9v6H3z'], ['systems', '#/systems', 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z'],
     ['tasks', '#/tasks', 'M4 5h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 17h2v2H4zm4 0h12v2H8z'],
     ['search', '#/search', 'M10 3a7 7 0 015.6 11.2l5 5-1.4 1.4-5-5A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z'],
+    ['archive', '#/archive', 'M3 4h18v4H3zm2 6h14v10H5zm4 2v2h6v-2z'],
     ['more', '#/more', 'M5 10a2 2 0 110 4 2 2 0 010-4zm7 0a2 2 0 110 4 2 2 0 010-4zm7 0a2 2 0 110 4 2 2 0 010-4z']];
   function icon(path) {
     var ns = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(ns, 'svg'), p = doc.createElementNS(ns, 'path');
@@ -323,6 +380,8 @@
       if (rec && p[3] === 'edit') view = [h('h1', null, t('edit')), K.recForm(cc, rec)];
       else if (rec) view = K.recView(cc, p[2]);
     } else if (page === 'quiz') { active = 'systems'; view = K.quizView(p[1] || 'all'); }
+    else if (page === 'review') { active = 'more'; view = K.packageReviewView(); }
+    else if (page === 'archive') { active = 'archive'; view = K.archiveReviewView(p.slice(1)); }
     else if (page === 'search') { view = searchView(); active = 'search'; }
     else if (page === 'more') { view = moreView(); active = 'more'; }
     if (!view) view = notFound();
@@ -332,11 +391,14 @@
     doc.title = t('app');
 
     var banners = [];
-    if (K.storage.volatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
-    if (store.status === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
+    if (K.storageVolatile || store.status === 'unavailable') banners.push(h('p', { class: 'notice bad' }, t('warn.unavailable')));
+    if (K.recovery.status() === 'corrupt') banners.push(h('p', { class: 'notice bad' }, t('warn.corrupt')));
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
-    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () { store.removeMock(); } }, t('demo.remove'))));
-    if (st.flash) { banners.push(h('p', { class: 'notice flash', role: 'status' }, st.flash)); st.flash = ''; }
+    if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () {
+      var res = store.removeMock();
+      if (res.error) { st.flash = K.err(res.error); render(); }
+    } }, t('demo.remove'))));
+    if (st.flash) { banners.push(h('p', st.flashBad ? { class: 'notice bad flash', role: 'alert' } : { class: 'notice flash', role: 'status' }, st.flashBad ? [h('strong', null, t('flash.notsaved') + ' '), st.flash] : st.flash)); st.flash = ''; st.flashBad = false; }
 
     doc.getElementById('app').replaceChildren(
       h('a', { class: 'skip', href: '#main', onclick: function (e) { e.preventDefault(); doc.getElementById('main').focus(); } }, t('skip')),
@@ -348,6 +410,9 @@
       })),
       h('main', { id: 'main', tabindex: '-1' }, banners, view));
     if (lastHash !== location.hash) { root.scrollTo(0, 0); lastHash = location.hash; }
+    /* A change that was not saved must be seen even when the button that caused it is far down the page. */
+    var failure = doc.querySelector('.notice.flash[role=alert]');
+    if (failure) { failure.setAttribute('tabindex', '-1'); if (failure.scrollIntoView) failure.scrollIntoView({ block: 'center' }); failure.focus({ preventScroll: true }); }
   }
   K.render = render;
 
