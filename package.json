@@ -1,0 +1,12 @@
+{
+  "name": "ems-command-center-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser E2E tooling for the synthetic EMS Command Center scenarios",
+  "scripts": {
+    "test:e2e": "node tests/e2e/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

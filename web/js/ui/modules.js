@@ -4,7 +4,7 @@
   var E = root.EMS, K = E.ui, h = K.h, t = K.t, M = E.model, C = E.calc, S = E.schema;
   var store = K.store;
 
-  function st(c) { return store.state[c]; }
+  function st(c) { return K.workspaces.list(c); }
   function sys(code) { return function (x) { return x.system === code; }; }
   function demoNote(set) { return set.demo ? h('p', { class: 'notice mock' }, t('demo.calc')) : null; }
   function table(head, rows) {
@@ -32,14 +32,40 @@
     }
     function run() {
       var v = function (k) { var x = S.normDigits(c[k] === undefined ? '' : c[k]); return x === '' ? NaN : Number(x); };
-      var r = C.requiredAverage(v('cur'), v('cred'), v('add'), v('target'), v('scale'));
-      if (r.error || !(v('scale') > 0) || v('target') > v('scale')) { out.className = 'notice bad'; out.textContent = t('calc.bad'); return; }
+      var replacements = [], raw = String(c.replacements || '').trim();
+      if (raw) {
+        var seen = {};
+        var lines = raw.split(/\\r?\\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var parts = lines[i].split(',').map(function (x) { return S.normDigits(x.trim()); });
+          if (parts.length !== 4 || !parts[0] || parts.slice(1).some(function (x) { return x === '' || !isFinite(Number(x)); })) {
+            out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'Invalid repeat row. Use: course code, credits, old grade points, new grade points.' : 'سطر الإعادة غير صحيح. استخدم: كود المادة، الساعات، نقاط الدرجة القديمة، نقاط الدرجة الجديدة.'; return;
+          }
+          var courseKey = parts[0].toLocaleLowerCase();
+          if (seen[courseKey]) { out.className = 'notice bad'; out.textContent = K.lang === 'en' ? 'A course appears more than once in the repeat list.' : 'المادة مكررة في قائمة الإعادات.'; return; }
+          seen[courseKey] = true;
+          replacements.push({ courseId: parts[0], credits: Number(parts[1]), oldGradePoints: Number(parts[2]), newGradePoints: Number(parts[3]) });
+        }
+      }
+      var r = replacements.length
+        ? C.requiredAverageWithReplacement(v('cur'), v('cred'), replacements, v('add'), v('target'), v('scale'))
+        : C.requiredAverage(v('cur'), v('cred'), v('add'), v('target'), v('scale'));
+      if (r.error || !(v('scale') > 0) || v('target') > v('scale')) {
+        out.className = 'notice bad';
+        out.textContent = r.error === 'replacement-credits-exceed-current'
+          ? (K.lang === 'en' ? 'Repeated-course credits cannot exceed current completed credits.' : 'ساعات المواد المعادة لا يمكن أن تتجاوز الساعات الحالية المحتسبة.')
+          : t('calc.bad'); return;
+      }
       out.className = 'notice';
-      out.textContent = r.alreadyMet ? t('calc.met') : r.reachable ? t('calc.need', { n: K.num(r.needed, 3), s: K.num(v('scale')) })
-        : t('calc.unreachable', { n: K.num(r.needed, 3), b: K.num(r.bestPossible, 3), s: K.num(v('scale')) });
+      var prefix = replacements.length ? (K.lang === 'en' ? 'After replacement: GPA ' : 'بعد استبدال الدرجات: المعدل ') + K.num(r.adjustedGpa, 3) + '. ' : '';
+      out.textContent = prefix + (r.alreadyMet ? t('calc.met') : r.reachable ? t('calc.need', { n: K.num(r.needed, 3), s: K.num(v('scale')) })
+        : t('calc.unreachable', { n: K.num(r.needed, 3), b: K.num(r.bestPossible, 3), s: K.num(v('scale')) }));
     }
     return h('div', { class: 'panel' }, h('h3', null, t('calc.title')), h('p', { class: 'muted small' }, t('calc.scale.note')),
       h('div', { class: 'grid' }, field('cur', t('calc.cur')), field('cred', t('calc.cred')), field('add', t('calc.add')), field('target', t('calc.target')), field('scale', t('calc.scale'))),
+      h('div', { class: 'field' }, h('label', { for: 'c-replacements' }, K.lang === 'en' ? 'Repeated courses (one per line)' : 'المواد المعادة (مادة في كل سطر)'),
+        h('textarea', { id: 'c-replacements', rows: 3, dir: 'auto', placeholder: K.lang === 'en' ? 'ECO301, 3, 0, 3.0' : 'ECO301, 3, 0, 3.0', oninput: function (e) { c.replacements = e.target.value; } }, c.replacements || ''),
+        h('small', { class: 'muted' }, K.lang === 'en' ? 'Format: course code, credits, old grade points, expected new grade points. Repeated credits replace the old grade; they are not added again.' : 'الصيغة: كود المادة، الساعات، نقاط الدرجة القديمة، نقاط الدرجة الجديدة. ساعات الإعادة تستبدل الدرجة القديمة ولا تُضاف مرة ثانية.' )),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: run }, t('calc.run'))), out);
   }
 
@@ -86,7 +112,7 @@
     }
     var rec = store.find('questions', q.ids[q.i]);
     if (!rec) { q.i++; return K.quizView(arg); }
-    function mark(ok) { q.i++; q.shown = false; if (ok) q.right++; else q.wrong++; store.recordQuiz(rec.id, ok); K.render(); }
+    function mark(ok) { q.i++; q.shown = false; if (ok) q.right++; else q.wrong++; var r = store.recordQuiz(rec.id, ok); if (r.errors && r.errors.length) K.st.flash = K.err(r.errors[0]); K.render(); }
     return head.concat(h('p', { class: 'muted' }, t('quiz.progress', { i: q.i + 1, n: q.ids.length })),
       h('div', { class: 'panel' }, h('p', { class: 'quiz-q', dir: 'auto' }, rec.title),
         q.shown ? h('div', null, h('p', { class: 'quiz-a', dir: 'auto' }, rec.answer),
@@ -151,7 +177,7 @@
       var s = C.habitStats(x, st('habitlogs'), today);
       return h('li', null, h('div', { class: 'row habit' }, h('a', { href: K.recHref('habits', x.id), class: 'row-title', dir: 'auto' }, x.title),
         h('span', { class: 'row-meta' }, K.badge(t('hab.week', { n: s.last7 })), K.badge(t('hab.streak', { n: s.streak }))),
-        h('button', { class: 'btn' + (s.doneToday ? ' on' : ''), 'aria-pressed': String(s.doneToday), onclick: function () { store.toggleHabit(x.id, today); } },
+        h('button', { class: 'btn' + (s.doneToday ? ' on' : ''), 'aria-pressed': String(s.doneToday), onclick: function () { var r = store.toggleHabit(x.id, today); var e = r.error || (r.errors && r.errors[0]); if (e) K.st.flash = K.err(e); K.render(); } },
           s.doneToday ? t('hab.done') : t('hab.mark'))));
     })) : K.empty(t('hum.nohabits'))));
     ['habits', 'goals', 'skills'].forEach(function (c) { out.push(K.collBlock(c, st(c).slice().reverse())); });
@@ -162,17 +188,17 @@
   /* ---------------- KNOWLEDGE / INT ---------------- */
   function noteFilter(kinds) {
     var kn = K.st.kn;
-    var list = st('notes').slice().reverse().filter(function (n) { return (!kinds || kinds.indexOf(n.kind) >= 0) && (!kn || n.kind === kn); });
+    var list = K.knowledge.list().slice().reverse().filter(function (n) { return (!kinds || kinds.indexOf(n.kind) >= 0) && (!kn || n.kind === kn); });
     return [kinds ? null : h('div', { class: 'chips', role: 'group' }, [''].concat(['Note', 'Idea', 'Research', 'Source', 'Lesson']).map(function (k) {
       return h('button', { class: 'chip', 'aria-pressed': String(kn === k), onclick: function () { K.st.kn = k; K.render(); } }, k ? K.opt(k) : t('filter.all'));
     })), K.recList('notes', list, 30)];
   }
   K.modules.knowledge = function () {
     return [K.section(t('nav.search'), h('p', null, K.btnLink('#/search', t('kn.search'), 'primary'))),
-      K.section(K.L(S.collections.notes.name) + ' (' + st('notes').length + ')', noteFilter(), K.btnLink('#/add/notes', t('add'), 'small'))];
+      K.section(K.L(S.collections.notes.name) + ' (' + K.knowledge.list().length + ')', noteFilter(), K.btnLink('#/add/notes', t('add'), 'small'))];
   };
   K.modules.int = function () {
-    var research = st('notes').filter(function (n) { return n.kind === 'Research' || n.kind === 'Source'; });
+    var research = K.knowledge.list().filter(function (n) { return n.kind === 'Research' || n.kind === 'Source'; });
     var missing = research.filter(function (n) { return !n.source || !n.sourceDate; });
     return [h('p', { class: 'muted' }, t('int.note')),
       missing.length ? h('p', { class: 'notice warn' }, t('int.missing', { n: missing.length })) : null,
@@ -206,6 +232,13 @@
       }))] : null, h('p', { class: 'muted small' }, t('os.rule'))])];
     out.push(K.section(t('os.lifecycle'), h('p', { class: 'muted' }, t('os.lifecycle.body'))));
     out.push(projectBlock(''));
+    var inbox = K.mailbox.list();
+    var conflicts = K.mailbox.duplicateGroups();
+    out.push(K.section(K.L(S.collections.mailbox.name) + ' (' + inbox.length + ')', [
+      conflicts.length ? h('p', { class: 'notice warn' }, (K.lang === 'en' ? 'Duplicate message-ID conflicts: ' : 'تعارضات معرّفات الرسائل: ') + conflicts.length) : null,
+      K.recList('mailbox', inbox.slice().reverse(), 8),
+      h('div', { class: 'actions' }, K.btnLink('#/add/mailbox', K.lang === 'en' ? 'Add message / handoff' : 'إضافة رسالة / تسليم', 'small'), K.btnLink('#/list/mailbox', K.lang === 'en' ? 'Open mailbox' : 'فتح صندوق الرسائل', 'small'))
+    ]));
     out.push(K.collBlock('decisions', st('decisions').slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })));
     out.push(taskBlock('EMS OS'));
     return out;
@@ -228,7 +261,7 @@
           h('div', { class: 'stats' }, stat(t('income'), K.money(pf.tx[b].income)), stat(t('expense'), K.money(pf.tx[b].expense)), stat(t('net'), K.money(pf.tx[b].net))));
       })) : null,
       deals.length ? K.collBlock('deals', deals, { preset: 'projectId=' + encodeURIComponent(p.id) }) : null,
-      K.collBlock('notes', st('notes').filter(function (n) { return n.projectId === p.id; }), { preset: 'projectId=' + encodeURIComponent(p.id) })];
+      K.collBlock('notes', K.knowledge.list().filter(function (n) { return n.projectId === p.id; }), { preset: 'projectId=' + encodeURIComponent(p.id) })];
   };
   K.extras.courses = function (c) {
     var sm = C.courseSummaries([c], st('assessments'), st('studysessions'), st('questions'), K.today())[0];
@@ -240,7 +273,7 @@
       K.section(t('quiz.title'), K.btnLink('#/quiz/' + encodeURIComponent(c.id), t('quiz.start'), 'primary')),
       K.collBlock('assessments', by('assessments'), { preset: pre }), K.collBlock('studysessions', by('studysessions'), { preset: pre }),
       K.collBlock('questions', by('questions'), { preset: pre }), K.collBlock('materials', by('materials'), { preset: pre }),
-      K.collBlock('notes', st('notes').filter(function (n) { return n.courseId === c.id; }), { preset: pre })];
+      K.collBlock('notes', K.knowledge.list().filter(function (n) { return n.courseId === c.id; }), { preset: pre })];
   };
   K.extras.parties = function (p) {
     var pre = 'partyId=' + encodeURIComponent(p.id);
