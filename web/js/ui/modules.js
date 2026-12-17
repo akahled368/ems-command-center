@@ -112,7 +112,7 @@
     }
     var rec = store.find('questions', q.ids[q.i]);
     if (!rec) { q.i++; return K.quizView(arg); }
-    function mark(ok) { q.i++; q.shown = false; if (ok) q.right++; else q.wrong++; var r = store.recordQuiz(rec.id, ok); if (r.errors && r.errors.length) K.st.flash = t('err.' + r.errors[0]); K.render(); }
+    function mark(ok) { q.i++; q.shown = false; if (ok) q.right++; else q.wrong++; var r = store.recordQuiz(rec.id, ok); if (r.errors && r.errors.length) K.st.flash = K.err(r.errors[0]); K.render(); }
     return head.concat(h('p', { class: 'muted' }, t('quiz.progress', { i: q.i + 1, n: q.ids.length })),
       h('div', { class: 'panel' }, h('p', { class: 'quiz-q', dir: 'auto' }, rec.title),
         q.shown ? h('div', null, h('p', { class: 'quiz-a', dir: 'auto' }, rec.answer),
@@ -177,7 +177,7 @@
       var s = C.habitStats(x, st('habitlogs'), today);
       return h('li', null, h('div', { class: 'row habit' }, h('a', { href: K.recHref('habits', x.id), class: 'row-title', dir: 'auto' }, x.title),
         h('span', { class: 'row-meta' }, K.badge(t('hab.week', { n: s.last7 })), K.badge(t('hab.streak', { n: s.streak }))),
-        h('button', { class: 'btn' + (s.doneToday ? ' on' : ''), 'aria-pressed': String(s.doneToday), onclick: function () { var r = store.toggleHabit(x.id, today); var e = r.error || (r.errors && r.errors[0]); if (e) K.st.flash = t('err.' + e); K.render(); } },
+        h('button', { class: 'btn' + (s.doneToday ? ' on' : ''), 'aria-pressed': String(s.doneToday), onclick: function () { var r = store.toggleHabit(x.id, today); var e = r.error || (r.errors && r.errors[0]); if (e) K.st.flash = K.err(e); K.render(); } },
           s.doneToday ? t('hab.done') : t('hab.mark'))));
     })) : K.empty(t('hum.nohabits'))));
     ['habits', 'goals', 'skills'].forEach(function (c) { out.push(K.collBlock(c, st(c).slice().reverse())); });

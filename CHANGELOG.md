@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - final consolidation (2026-12-17)
+- Persistence: a save built on data that could not be read at start-up is now refused (the store re-reads first), so temporarily unreadable saved data is never overwritten. A failed undo whose rollback also fails now re-syncs memory with storage and notifies the screen.
+- UI: failed actions show a red "Not saved" alert (role=alert, scrolled into view) with a localized message; unknown error codes fall back to a generic message instead of showing a raw code. Decision and mailbox workflow errors no longer show raw codes.
+- Dashboard: with data, today's focus, blockers, deadlines and next actions now come before the system cards; metric cards are compact on phones.
+- Service worker cache bumped to ems-shell-v15.
+- Tests: `tests/persistence-recovery.test.js` (5 tests) and a storage-failure block in the browser E2E (152 checks per viewport).
+
 ## Unreleased - CI workflow hardening
 - Extended the existing tests workflow with a checksum-verified OSV dependency audit (skipped with an explicit notice when no dependency manifests exist), a redacted Gitleaks history scan, and Node built-in coverage reporting.
 - Pinned updated Node 24-compatible GitHub Actions revisions; existing tests, benchmark, compilation, and whitespace checks remain in the same workflow.

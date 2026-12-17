@@ -217,3 +217,23 @@ Validated on `d7e00a8b6ba0fabd7af463441f37082d285efff1`: Node 110/110, benchmark
 ## 12. In-app package review (Claude, 2026-12-16)
 
 `web/js/core/package-review.js` + `web/js/ui/package-review.js` (route `#/review`, link on the More page): the owner picks `manifest.json`, `sources.json` and the records file; the package is checked in memory with the same rules as `tools/historical_ingest/dry_run.py` and shown as counts, reasons and per-row outcomes. Nothing is saved, imported, uploaded or added to the live store; the report contains row numbers and issue codes only (a title appears only for `public` records). `tests/package_review.test.js` proves parity with the Python tool on the synthetic fixture and on eight mutated variants (null/absent/malformed source date, unidentifiable source, duplicate source id, duplicate record id identical/different, cycles, privacy, bad rows, BOM/CRLF). Known differences: no character-ratio title similarity (token overlap and exact content only), no package-file inventory (so no `unlisted-package-file` warning), no artifact checks. This is a review screen, not an import path.
+
+## 13. Final consolidation pass (Claude, 2026-12-17)
+
+**Baseline verified** on `bf227f93a1ffa2e93344c4edffbe9f58e38f1f26` (feature/specialist-workspaces-boundary, the PR #28 merge commit): Node 122/122, Guard 59, historical 45, Archive Store model/adapter 16, compile OK, benchmark integrity pass at 50/200/500, local Chromium E2E 146/146 at iPhone 13 and desktop viewports.
+
+**Stack reconciliation (GitHub compare, verified 2026-12-17).** The top head contains every lower stack branch (phase-2, archive-store, platform-foundation, reliability, tasks, projects, decisions, knowledge, mailbox, search, audit-recovery) as an ancestor, plus integration/ems-command-center-phase-1-10. Only two lower heads carry a commit the top lacks: `feature/historical-ingestion-readiness` (3b4505d, PR #3 owner decision 1) and `fix/store-persistence-failure` (92e84ad, PR #1). For PR #3 the top head holds identical docs and a superset of `dry_run.py` and its tests (it adds the report digest); PR #1 was reported identical in `store.js` in section 10. Neither was re-applied. PR #1 (open, base phase-2): superseded by the integrated store safeguards. PR #2: proposal only, not implemented.
+
+**Persistence defects found and fixed** (verified by failing tests first):
+1. Saved data unreadable at start-up, then writable: a later save replaced it with a copy built on the empty start-up state. `commit` now re-reads and refuses (`storage-unavailable`, or `storage-corrupt`) so the change is repeated on real data.
+2. Undo with a failed rollback left memory stale and the screen not notified. Memory now follows storage and listeners are notified only if it changed.
+3. UI: failures were styled like successes, could be off-screen after a button far down the page, and decision/mailbox transitions showed raw codes. Fixed with `K.err`, `role=alert`, scroll into view, generic fallback message.
+Error-code convention unchanged: `storage-unavailable` for failed writes, `storage-corrupt` for unreadable or damaged data.
+
+**Verified present already** (existing tests): normal save failure, failed import/restore (no partial data, undo copy restored), failed undo, malformed or tampered undo snapshot, failed reset, failed mock removal, habit/quiz failures, file-read error message, in-memory vs persisted state, listeners silent on failed writes.
+
+**Not done / blocked**
+- `ems-history-package-v2-2026-12-16.zip` is not in this workspace, the repository, or Notion (it lives in ChatGPT's Library). The v2 dry-run CLI has NOT been run; the figures in section 12 remain a structural review only. Owner action: attach the ZIP.
+- Vercel Preview: no Vercel tool or network route from this environment; no deployment was made or claimed. Local run: `python3 -m http.server 8765 --directory web`.
+- Notion context pages were not read beyond a search; GitHub state was used as authoritative.
+- Physical iPhone Safari and installed-PWA testing remain outstanding.

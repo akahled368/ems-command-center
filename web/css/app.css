@@ -53,6 +53,7 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(96px + env(safe
 .notice.bad { border-color: var(--bad); }
 .notice.mock { border-color: var(--mock); border-style: dashed; }
 .notice.flash { border-color: var(--ok); }
+.notice.bad.flash { border-color: var(--bad); }
 .empty, .muted { color: var(--muted); }
 .small { font-size: .82rem; }
 .plain { padding-inline-start: 1.1rem; margin: 8px 0; }
@@ -172,3 +173,5 @@ main { max-width:1120px; padding:26px clamp(16px,3.5vw,42px) calc(112px + env(sa
 @media (min-width:900px) { .systems-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; } .system-card { min-height:166px; padding:18px; } }
 @media (max-width:380px) { .systems-grid { gap:8px; } .system-card { min-height:148px; padding:12px; } .system-card .sys-name { font-size:.9rem; } .system-card-purpose { font-size:.72rem; } }
 @media (prefers-reduced-motion:reduce) { .system-card { transition:none; } }
+/* Phone: compact metrics so today's tasks start on the first screen instead of below four tall cards. */
+@media (max-width:680px) { .metric-card { min-height:0; gap:2px; padding:11px 14px; } .metric-foot { display:none; } .metric-label { font-size:.78rem; } .metric-value { font-size:1.5rem; } .dashboard-hero { padding:18px 18px; } .hero-actions { margin-top:12px; } .dashboard-hero h1 { margin:8px 0 6px; } }

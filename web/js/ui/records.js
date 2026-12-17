@@ -24,7 +24,7 @@
     return K.section(K.lang === 'en' ? 'Decision actions' : 'إجراءات القرار', h('div', { class: 'actions' }, transitions.map(function (status) {
       return h('button', { class: 'btn' + (status === 'Approved' ? ' primary' : status === 'Rejected' ? ' danger' : ''), type: 'button', onclick: function () {
         var result = K.decisions.transition(record.id, status);
-        if (result.errors) K.st.flash = result.errors.join(', ');
+        if (result.errors) K.st.flash = K.err(result.errors[0]);
         else K.st.flash = K.lang === 'en' ? 'Decision status updated.' : 'تم تحديث حالة القرار.';
         K.render();
       } }, labels[status]);
@@ -38,7 +38,7 @@
     return K.section(K.lang === 'en' ? 'Message workflow' : 'سير عمل الرسالة', h('div', { class: 'actions' }, transitions.map(function (status) {
       return h('button', { class: 'btn' + (status === 'Actioned' ? ' primary' : status === 'Conflict' ? ' danger' : ''), type: 'button', onclick: function () {
         var result = K.mailbox.transition(record.id, status);
-        if (result.errors) K.st.flash = result.errors.join(', ');
+        if (result.errors) K.st.flash = K.err(result.errors[0]);
         else K.st.flash = K.lang === 'en' ? 'Message status updated.' : 'تم تحديث حالة الرسالة.';
         K.render();
       } }, labels[status]);
@@ -126,7 +126,7 @@
     return h('button', { class: 'btn danger', onclick: function () {
       if (!root.confirm(t('delete.confirm'))) return;
       var res = removeRecord(c, id);
-      if (res.error) { K.st.flash = res.error === 'in-use' ? t('err.in-use', { x: res.blockers.map(function (b) { return K.L(spec(b).name); }).join('، ') }) : t('err.' + res.error); K.render(); return; }
+      if (res.error) { K.st.flash = res.error === 'in-use' ? K.err('in-use', { x: res.blockers.map(function (b) { return K.L(spec(b).name); }).join('، ') }) : K.err(res.error); K.render(); return; }
       K.st.flash = t('deleted');
       if (location.hash === backHash) K.render(); else location.hash = backHash;
     } }, t('delete'));

@@ -22,6 +22,13 @@
     setLang: function (l) { lang = l; application.setPreference('ems-lang', l); }
   };
   K.t = function (k, v) { return E.i18n.t(lang, k, v); };
+  /* Message for a failed action. Marks the next flash as an error so it is not shown like a success. */
+  K.err = function (code, v) {
+    var key = 'err.' + String(code).split(':')[0];
+    if (!E.i18n.strings[key]) key = 'err.generic';
+    K.st.flashBad = true;
+    return K.t(key, v);
+  };
   K.L = function (x) { return Array.isArray(x) ? x[lang === 'en' ? 1 : 0] : x[lang]; };
   K.opt = function (v) { return v ? S.optLabel(lang, v) : ''; };
   K.today = function () {

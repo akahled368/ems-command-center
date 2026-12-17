@@ -101,12 +101,12 @@
 
   function createStore(storage, clock) {
     clock = clock || function () { return new Date().toISOString(); };
-    var state = empty(), status = 'ok', listeners = [];
+    var state = empty(), status = 'ok', listeners = [], readable = true;
 
     function load() {
-      state = empty(); status = 'ok';
+      state = empty(); status = 'ok'; readable = true;
       var raw;
-      try { raw = storage.getItem(KEY); } catch (e) { status = 'unavailable'; return; }
+      try { raw = storage.getItem(KEY); } catch (e) { status = 'unavailable'; readable = false; return; }
       if (!raw) return;
       try {
         var d = JSON.parse(raw);
@@ -118,6 +118,13 @@
     /* Unreadable saved data is never overwritten; writes are refused until the owner resets. */
     function commit(next, keepPrevious) {
       if (status === 'corrupt') return { error: 'storage-corrupt' };
+      /* Saved data that could not be read at start-up may still exist. A change built on the empty
+         start-up state must never replace it, so re-read first and ask for the change to be repeated. */
+      if (!readable) {
+        load();
+        if (readable) listeners.forEach(function (f) { f(); });
+        return { error: status === 'corrupt' ? 'storage-corrupt' : 'storage-unavailable' };
+      }
       var serialized;
       try { serialized = JSON.stringify(next); } catch (e) { status = 'unavailable'; return { error: 'storage-unavailable' }; }
       var previousUndo = null, hadUndo = false;
@@ -349,8 +356,10 @@
             if (current === null) storage.removeItem(KEY);
             else storage.setItem(KEY, current);
           } catch (rollbackError) {
+            /* Storage holds the undo copy but could not be cleaned up: follow what is really saved. */
+            var shown = JSON.stringify(state);
             load();
-            status = 'unavailable';
+            if (JSON.stringify(state) !== shown) listeners.forEach(function (f) { f(); });
           }
           status = 'unavailable';
           return { error: 'storage-unavailable' };

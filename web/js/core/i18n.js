@@ -56,6 +56,8 @@
     'err.support-full': ['لديك أولويتان داعمتان بالفعل.', 'You already have two supporting priorities.'],
     'err.focus-closed': ['المهمة مغلقة.', 'The task is closed.'], 'err.not-found': ['غير موجود.', 'Not found.'],
     'err.storage-corrupt': ['البيانات المحفوظة غير مقروءة؛ لن يتم الكتابة فوقها.', 'Saved data is unreadable; it will not be overwritten.'],
+    'flash.notsaved': ['لم يُحفظ التغيير.', 'Not saved.'],
+    'err.generic': ['تعذّر إكمال العملية ولم يتم حفظ أي تغيير.', 'The action could not be completed and nothing was changed.'],
     'err.storage-unavailable': ['تعذر الوصول إلى تخزين المتصفح؛ تحقّق من المساحة أو أذونات التخزين وحاول مجددًا.', 'Browser storage is unavailable; check available space or storage permissions and try again.'],
     'err.file-read': ['تعذرت قراءة الملف؛ تحقّق من الملف وحاول مجددًا.', 'The file could not be read; check it and try again.'],
     'err.bad-json': ['الملف ليس JSON صالحًا.', 'The file is not valid JSON.'],

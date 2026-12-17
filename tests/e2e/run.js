@@ -220,6 +220,20 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   await nav('more');
   const integ = await text(); check('link check passes after import', integ.includes('سليم'));
 
+  // ---- storage failure: a change that cannot be written is refused, shown as not saved, and works again after recovery
+  await p.evaluate(() => { window.__setItem = Storage.prototype.setItem; window.__removeItem = Storage.prototype.removeItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; Storage.prototype.removeItem = function () { throw new DOMException('blocked', 'SecurityError'); }; });
+  await nav('new'); await fill({ title: 'مهمة اختبار فشل الحفظ', system: 'EMS OS', status: 'Not started', priority: 'P2' }); await submit();
+  check('failed save is shown as an error', (await p.locator('[role=alert]').first().innerText()).includes('تخزين المتصفح'));
+  await nav('tasks'); check('failed save does not appear in the list', !(await text()).includes('مهمة اختبار فشل الحفظ'));
+  await nav('more'); await p.click('button:has-text("مسح بيانات هذا الجهاز")'); await p.waitForTimeout(100);
+  check('failed reset is flagged as not saved and keeps data', (await p.locator('[role=alert]').first().innerText()).includes('لم يُحفظ التغيير'));
+  await shot('09-storage-failure');
+  await overflow('storage failure notice');
+  await nav('tasks'); check('data still present after failed reset', (await text()).includes('مراجعة الاقتصاد الجزئي'));
+  await p.evaluate(() => { Storage.prototype.setItem = window.__setItem; Storage.prototype.removeItem = window.__removeItem; });
+  await nav('new'); await fill({ title: 'مهمة اختبار فشل الحفظ', system: 'EMS OS', status: 'Not started', priority: 'P2' }); await submit();
+  await nav('tasks'); check('save works again after storage recovers', (await text()).includes('مهمة اختبار فشل الحفظ'));
+
   // ---- synthetic Import Review UI
   await nav('archive');
   check('Import Review is clearly marked synthetic', (await text()).includes('SYNTHETIC') && (await text()).includes('جانب العميل'));

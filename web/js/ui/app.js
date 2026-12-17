@@ -36,14 +36,14 @@
       file.text().then(function (content) {
         var parsed = K.recovery.parseImport(content, new Date().toISOString());
         st.plan = null; st.restore = null;
-        if (parsed.error) st.flash = t('err.' + parsed.error);
+        if (parsed.error) st.flash = K.err(parsed.error);
         else if (mode === 'restore') {
-          if (!parsed.full) st.flash = t('err.not-full');
+          if (!parsed.full) st.flash = K.err('not-full');
           else st.restore = { parsed: parsed, plan: K.recovery.planRestore(parsed) };
         } else st.plan = K.recovery.planImport(parsed);
         if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
       }, function () {
-        st.plan = null; st.restore = null; st.flash = t('err.file-read');
+        st.plan = null; st.restore = null; st.flash = K.err('file-read');
         if (location.hash !== '#/more') location.hash = '#/more'; else K.render();
       });
     } });
@@ -54,7 +54,7 @@
     var p = st.plan;
     function apply(replace) {
       var res = K.recovery.applyImport(p, replace);
-      st.plan = null; st.flash = res.error ? t('err.' + res.error) : t('import.done'); K.render();
+      st.plan = null; st.flash = res.error ? K.err(res.error) : t('import.done'); K.render();
     }
     var per = {};
     p.add.forEach(function (a) { per[a.coll] = (per[a.coll] || 0) + 1; });
@@ -80,7 +80,7 @@
         r.plan.valid ? h('button', { class: 'btn danger', onclick: function () {
           if (!root.confirm(t('restore.confirm'))) return;
           var res = K.recovery.restoreAll(r.parsed);
-          st.restore = null; st.flash = res.error ? t('err.' + res.error) : t('restore.done'); K.render();
+          st.restore = null; st.flash = res.error ? K.err(res.error) : t('restore.done'); K.render();
         } }, t('restore.apply')) : null,
         h('button', { class: 'btn', onclick: function () { st.restore = null; K.render(); } }, t('cancel')))));
   }
@@ -126,16 +126,17 @@
           h('strong', { class: 'metric-value' }, String(c.overdue.length)),
           h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Past their due date' : 'تجاوزت موعدها')))
     ];
-    out.push(K.section(t('home.systems'), [
+    var systemsBlock = K.section(t('home.systems'), [
       systemList(),
       h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))
-    ]));
+    ]);
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
+      out.push(systemsBlock);
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
           h('button', { class: 'btn', onclick: function () {
             var res = store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
-            if (res.error) { st.flash = t('err.' + res.error); K.render(); }
+            if (res.error) { st.flash = K.err(res.error); K.render(); }
           } }, t('start.demo')))));
     } else {
       out.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
@@ -150,6 +151,8 @@
         dated.length || exams.length ? h('ul', { class: 'list' }, dated.map(function (x) { return taskRow(x); }), exams.map(function (a) { return K.recRow('assessments', a); })) : K.empty(t('home.nodeadlines')),
         c.noDue.length ? h('p', { class: 'muted' }, t('home.nodue', { n: c.noDue.length })) : null]));
       out.push(K.section(t('home.next'), taskList(c.nextActions, 'empty.next', 'nextAction')));
+      /* Work that needs action comes first; the system cards follow and stay one scroll away (and under "Systems"). */
+      out.push(systemsBlock);
       out.push(K.section(t('home.active'), taskList(c.active)));
       out.push(K.projectBlock(''));
       out.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
@@ -256,7 +259,7 @@
     function focusBtn(value, key) {
       return h('button', { class: 'btn' + (task.focus === value && value ? ' on' : ''), onclick: function () {
         var res = K.tasks.setFocus(task.id, value);
-        if (res.error) { st.flash = t('err.' + res.error); K.render(); }
+        if (res.error) { st.flash = K.err(res.error); K.render(); }
       } }, t(key));
     }
     var rows = ['nextAction', 'blocker', 'acceptance', 'evidence', 'due', 'source'].filter(function (k) { return task[k]; })
@@ -309,7 +312,7 @@
       K.section(t('more.backup.title'), h('div', { class: 'panel' }, h('p', { class: 'muted' }, t('more.backup.body')), h('div', { class: 'stack' },
         corrupt ? h('button', { class: 'btn', onclick: function () {
           var raw = K.recovery.raw();
-          if (raw === null) { st.flash = t('err.storage-unavailable'); K.render(); return; }
+          if (raw === null) { st.flash = K.err('storage-unavailable'); K.render(); return; }
           K.download('ems-raw.json', raw);
         } }, t('more.raw')) : [
           h('button', { class: 'btn primary', onclick: function () { K.download('ems-backup-' + K.today() + '.json', K.recovery.exportBackup()); } }, t('more.backup')),
@@ -317,7 +320,7 @@
           h('button', { class: 'btn', onclick: function () { K.download('tasks.json', store.exportGuardTasks()); } }, t('more.guard')),
           K.recovery.hasUndo() ? h('button', { class: 'btn', onclick: function () {
             if (!root.confirm(t('undo.confirm'))) return;
-            var r = K.recovery.undoImport(); st.flash = r.error ? t('err.' + r.error) : t('undo.done'); K.render();
+            var r = K.recovery.undoImport(); st.flash = r.error ? K.err(r.error) : t('undo.done'); K.render();
           } }, t('undo')) : null]))),
       h('p', null, h('a', { class: 'btn', href: '#/review' }, t('more.review'))),
       section2(corrupt),
@@ -328,7 +331,7 @@
     return K.section(t('more.danger'), h('div', { class: 'panel' }, h('button', { class: 'btn danger', onclick: function () {
       if (root.confirm(t('more.reset.confirm'))) {
         var res = store.reset();
-        if (res.error) { st.flash = t('err.' + res.error); K.render(); }
+        if (res.error) { st.flash = K.err(res.error); K.render(); }
       }
     } }, t('more.reset'))));
   }
@@ -393,9 +396,9 @@
     var anyMock = E.store.COLLS.some(function (c) { return store.state[c].some(function (x) { return x.label === 'mock'; }); });
     if (anyMock) banners.push(h('p', { class: 'notice mock' }, t('demo.banner'), ' ', h('button', { class: 'btn small', onclick: function () {
       var res = store.removeMock();
-      if (res.error) { st.flash = t('err.' + res.error); render(); }
+      if (res.error) { st.flash = K.err(res.error); render(); }
     } }, t('demo.remove'))));
-    if (st.flash) { banners.push(h('p', { class: 'notice flash', role: 'status' }, st.flash)); st.flash = ''; }
+    if (st.flash) { banners.push(h('p', st.flashBad ? { class: 'notice bad flash', role: 'alert' } : { class: 'notice flash', role: 'status' }, st.flashBad ? [h('strong', null, t('flash.notsaved') + ' '), st.flash] : st.flash)); st.flash = ''; st.flashBad = false; }
 
     doc.getElementById('app').replaceChildren(
       h('a', { class: 'skip', href: '#main', onclick: function (e) { e.preventDefault(); doc.getElementById('main').focus(); } }, t('skip')),
@@ -407,6 +410,9 @@
       })),
       h('main', { id: 'main', tabindex: '-1' }, banners, view));
     if (lastHash !== location.hash) { root.scrollTo(0, 0); lastHash = location.hash; }
+    /* A change that was not saved must be seen even when the button that caused it is far down the page. */
+    var failure = doc.querySelector('.notice.flash[role=alert]');
+    if (failure) { failure.setAttribute('tabindex', '-1'); if (failure.scrollIntoView) failure.scrollIntoView({ block: 'center' }); failure.focus({ preventScroll: true }); }
   }
   K.render = render;
 
