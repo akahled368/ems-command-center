@@ -19,7 +19,7 @@
       "path": "artifacts/github-pr-index.csv",
       "source_id": "SRC-GH-INDEX",
       "media_type": "text/csv",
-      "sha256": "2c439933f4702d0f704f77d03a86398bfda973771dd0e3a3a0b309ed5f7564be"
+      "sha256": "d187f0be84fab57238190d6f741bf51d3be5aa95425153f809125954992839b4"
     }
   ]
 }
