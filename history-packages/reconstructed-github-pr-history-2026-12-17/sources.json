@@ -1,0 +1,158 @@
+{
+  "sources": [
+    {
+      "source_id": "SRC-GH-INDEX",
+      "source_type": "github-api-export",
+      "original_identifier": "akahled368/ems-command-center/pulls?state=all",
+      "original_title": "GitHub pull request index export",
+      "source_date": "2026-12-17",
+      "artifact_ids": [
+        "ART-GH-INDEX"
+      ]
+    },
+    {
+      "source_id": "SRC-PR-1",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#1",
+      "original_title": "Fix failed persistence writes and undo paths",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-2",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#2",
+      "original_title": "Document scalable EMS architecture assessment",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-3",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#3",
+      "original_title": "Prepare historical ingestion readiness prototype",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-5",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#5",
+      "original_title": "Build EMS Archive Store foundation contracts and Import Review",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-6",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#6",
+      "original_title": "Build Archive Store Import Review UI",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-8",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#8",
+      "original_title": "feat: establish EMS modular platform foundation and repository boundary",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-9",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#9",
+      "original_title": "feat: add synthetic scale and reliability baseline",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-11",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#11",
+      "original_title": "feat: extract Tasks & Execution bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-13",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#13",
+      "original_title": "feat: extract Projects & Portfolio bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-15",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#15",
+      "original_title": "feat: extract Decisions & Governance bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-17",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#17",
+      "original_title": "feat: extract Knowledge & Research bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-19",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#19",
+      "original_title": "feat: add Mailbox & Handoffs bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-21",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#21",
+      "original_title": "feat: extract privacy-aware Search & Indexing service",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-23",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#23",
+      "original_title": "feat: extract Audit & Recovery bounded context",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-25",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#25",
+      "original_title": "feat: add specialist workspace read-model boundary",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-26",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#26",
+      "original_title": "integration: reconcile persistence safeguards with EMS stages 1–10",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-27",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#27",
+      "original_title": "feat: redesign EMS Command Center dashboard",
+      "source_date": "2026-12-16",
+      "artifact_ids": []
+    },
+    {
+      "source_id": "SRC-PR-28",
+      "source_type": "github-pull-request",
+      "original_identifier": "akahled368/ems-command-center#28",
+      "original_title": "feat: make EMS specialist workspaces first-class dashboard cards",
+      "source_date": "2026-12-17",
+      "artifact_ids": []
+    }
+  ]
+}

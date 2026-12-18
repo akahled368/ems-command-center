@@ -1,0 +1,25 @@
+{
+  "format": "ems-history-package",
+  "version": 1,
+  "package_id": "reconstructed-github-pr-history-2026-12-17",
+  "created_at": "2026-12-17T00:00:00Z",
+  "records": "records.jsonl",
+  "sources": "sources.json",
+  "classification_catalog": {
+    "system_codes": {
+      "EMS-ENGINEERING": "EMS Command Center repository engineering history"
+    }
+  },
+  "relationship_types": [
+    "builds-on"
+  ],
+  "artifacts": [
+    {
+      "artifact_id": "ART-GH-INDEX",
+      "path": "artifacts/github-pr-index.csv",
+      "source_id": "SRC-GH-INDEX",
+      "media_type": "text/csv",
+      "sha256": "2c439933f4702d0f704f77d03a86398bfda973771dd0e3a3a0b309ed5f7564be"
+    }
+  ]
+}

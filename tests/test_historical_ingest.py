@@ -639,3 +639,26 @@ class HistoricalIngestionHardeningTests(_PackageCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReconstructedPackageTests(unittest.TestCase):
+    """The committed reconstructed GitHub-history package must keep dry-running cleanly and match its checksums."""
+
+    ROOT = Path(__file__).resolve().parents[1] / "history-packages" / "reconstructed-github-pr-history-2026-12-17"
+
+    def test_checksums_match(self):
+        for line in (self.ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+            digest, name = line.split("  ", 1)
+            self.assertEqual(hashlib.sha256((self.ROOT / name).read_bytes()).hexdigest(), digest, name)
+
+    def test_dry_run_is_clean_and_labelled_reconstructed(self):
+        result = inspect_package(self.ROOT)
+        report = redacted_report(result)
+        self.assertEqual(report["records_seen"], 18)
+        self.assertEqual(report["records_parsed"], 18)
+        self.assertEqual(report["counts"]["accepted_for_review"], 18)
+        self.assertTrue(report["dry_run_only"])
+        self.assertFalse(report["live_store_modified"])
+        self.assertEqual(report["counts"]["rejected"], 0)
+        self.assertEqual(report["counts"]["conflicting"], 0)
+        self.assertIn("RECONSTRUCTED", (self.ROOT / "README.md").read_text(encoding="utf-8"))

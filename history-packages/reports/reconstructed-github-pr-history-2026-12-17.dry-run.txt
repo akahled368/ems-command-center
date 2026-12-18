@@ -1,0 +1,30 @@
+EMS historical package dry-run (no import; no application data modified)
+Package format version: 1
+Records seen / parsed: 18 / 18
+Records by primary outcome: accepted_for_review=18, rejected=0, duplicate_candidate=0, conflicting=0, unclassified=0
+Independent flags: duplicate_candidate_records=0, conflicting_records=0, unclassified_records=0, duplicate_pairs=0
+Artifacts: supported=1, unsupported=0
+Relationships: declared=15, resolved=15, missing-evidence=0
+Report SHA-256 (unsigned; not an approval): d7fb8c20e3f87e1882f576870a9b7db397e4f51b3fa574c76eb39fe3977f1fe3
+  record line 1: accepted_for_review [none]
+  record line 2: accepted_for_review [none]
+  record line 3: accepted_for_review [none]
+  record line 4: accepted_for_review [none]
+  record line 5: accepted_for_review [none]
+  record line 6: accepted_for_review [none]
+  record line 7: accepted_for_review [none]
+  record line 8: accepted_for_review [none]
+  record line 9: accepted_for_review [none]
+  record line 10: accepted_for_review [none]
+  record line 11: accepted_for_review [none]
+  record line 12: accepted_for_review [none]
+  record line 13: accepted_for_review [none]
+  record line 14: accepted_for_review [none]
+  record line 15: accepted_for_review [none]
+  record line 16: accepted_for_review [none]
+  record line 17: accepted_for_review [none]
+  record line 18: accepted_for_review [none]
+  warning: unlisted-package-file (package file index 2)
+  warning: unlisted-package-file (package file index 4)
+  warning: unlisted-package-file (package file index 6)
+This report is not an import approval.
