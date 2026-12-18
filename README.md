@@ -27,7 +27,7 @@ More -> "Review a data package": choose `manifest.json`, `sources.json` and the 
 ## Known limits (verified against the code)
 - Full backups include private HUM records (habits, goals, skills). HUM is excluded only from Home, global search and the Guard task export, so keep backup files private. This is not encryption or access control.
 - ACA assessment averages are plain averages; assessment weights are not applied.
-- The GPA scenario calculator does not model the university's grade-replacement policy.
+- The GPA scenario calculator supports grade replacement when you enter each repeated course's credits, old grade points and expected new grade points; it does not infer the university's policy or repeated attempts from course records.
 - If the browser refuses to save (storage full or blocked), the action is refused with a message and nothing changes in memory or storage; undo refuses a damaged undo copy.
 - Not tested on a physical iPhone/Safari or as an installed PWA.
 
