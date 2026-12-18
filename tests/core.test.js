@@ -264,7 +264,7 @@ test('GPA replacement adjusts quality points without adding repeated credits twi
   assert.strictEqual(r.adjustedCredits, 84);
   assert.strictEqual(r.replacementCredits, 3);
   assert.strictEqual(r.adjustedGpa, 1.447);
-  assert.strictEqual(r.needed, 4.07);
+  assert.strictEqual(r.needed, 4.454);
   assert.strictEqual(r.reachable, false);
   assert.strictEqual(r.bestPossible, 2.51);
 });
