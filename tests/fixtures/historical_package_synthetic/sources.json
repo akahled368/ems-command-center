@@ -1,0 +1,36 @@
+{
+  "sources": [
+    {
+      "source_id": "SYN-SOURCE-1",
+      "source_type": "synthetic-markdown",
+      "original_identifier": "SYNTH-ORIGINAL-1",
+      "original_title": "Synthetic source A",
+      "source_date": "2020-01-02",
+      "artifact_ids": ["SYN-ARTIFACT-1"]
+    },
+    {
+      "source_id": "SYN-SOURCE-2",
+      "source_type": "synthetic-markdown",
+      "original_identifier": "SYNTH-ORIGINAL-2",
+      "original_title": "Synthetic source B",
+      "source_date": "2021-02-03",
+      "artifact_ids": ["SYN-ARTIFACT-2"]
+    },
+    {
+      "source_id": "SYN-SOURCE-3",
+      "source_type": "synthetic-csv",
+      "original_identifier": "SYNTH-ORIGINAL-3",
+      "original_title": "Synthetic table source",
+      "source_date": "2022-03-04",
+      "artifact_ids": ["SYN-ARTIFACT-3"]
+    },
+    {
+      "source_id": "SYN-SOURCE-4",
+      "source_type": "synthetic-json",
+      "original_identifier": "SYNTH-ORIGINAL-4",
+      "original_title": "Synthetic JSON source",
+      "source_date": "2023-04-05",
+      "artifact_ids": ["SYN-ARTIFACT-4"]
+    }
+  ]
+}

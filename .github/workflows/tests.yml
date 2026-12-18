@@ -1,0 +1,194 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: ["ci/**", "fix/**", "feature/**", "integration/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Dependency vulnerability audit (OSV-Scanner)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! find . -type d -name .git -prune -o -type f \( \
+            -name package.json -o -name package-lock.json -o -name npm-shrinkwrap.json \
+            -o -name yarn.lock -o -name pnpm-lock.yaml -o -name bun.lockb \
+            -o -name requirements.txt -o -name 'requirements-*.txt' \
+            -o -name pyproject.toml -o -name poetry.lock -o -name Pipfile.lock \
+            -o -name uv.lock -o -name go.mod -o -name go.sum -o -name Cargo.lock \
+            -o -name Gemfile.lock -o -name composer.lock \
+          \) -print -quit | grep -q .; then
+            echo "::notice::No supported third-party dependency manifests or lockfiles found; vulnerability audit is not applicable."
+            exit 0
+          fi
+          scanner="$RUNNER_TEMP/osv-scanner"
+          curl --retry 3 --fail --location --silent --show-error \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            --output "$scanner"
+          printf '%s  %s\n' \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
+            "$scanner" | sha256sum --check --status
+          chmod 0755 "$scanner"
+          "$scanner" scan source --recursive .
+
+      - name: Secret scan (Gitleaks, redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          scanner="$RUNNER_TEMP/gitleaks"
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          curl --retry 3 --fail --location --silent --show-error \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+            "$archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          chmod 0755 "$scanner"
+          scan_scope() {
+            scope="$1"
+            command="$2"
+            report="$RUNNER_TEMP/gitleaks-$scope.json"
+            set +e
+            "$scanner" "$command" --redact=100 --log-level=error \
+              --report-format=json --report-path="$report" . \
+              >"$RUNNER_TEMP/gitleaks-$scope.log" 2>&1
+            scan_status=$?
+            set -e
+            python - "$report" "$scan_status" "$scope" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          report_path = pathlib.Path(sys.argv[1])
+          scan_status = int(sys.argv[2])
+          scope = sys.argv[3]
+          if not report_path.is_file():
+              print(f"Gitleaks {scope} scan produced no report; scanner output is withheld.")
+              raise SystemExit(1)
+          findings = json.loads(report_path.read_text(encoding="utf-8"))
+          print(f"Gitleaks {scope} findings: {len(findings)} (secret values redacted)")
+          for finding in findings:
+              file_name = pathlib.PurePosixPath(finding.get("File", "")).name
+              print(
+                  f"  {finding.get('RuleID', 'unknown-rule')} "
+                  f"{file_name}:{finding.get('StartLine', '?')}"
+              )
+          if scan_status:
+              print(f"Gitleaks {scope} scan failed; secret values and raw scanner output were withheld.")
+              raise SystemExit(scan_status)
+          PY
+          }
+          scan_scope working-tree dir
+          scan_scope full-git-history git
+
+      - name: Node tests and coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/ems-node-coverage"
+          node --experimental-test-coverage --test tests/*.test.js \
+            | tee "$RUNNER_TEMP/ems-node-coverage/node-coverage.txt"
+      - name: Upload Node coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: node-coverage-${{ github.run_id }}
+          path: ${{ runner.temp }}/ems-node-coverage/node-coverage.txt
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Synthetic platform benchmark
+        run: node tools/benchmark_platform.js
+      - name: Handoff Guard tests
+        run: python -m unittest test_ems_tools test_ems_audit
+      - name: Historical ingestion dry-run tests (if present)
+        run: |
+          if [ -f tests/test_historical_ingest.py ]; then
+            python -m unittest tests.test_historical_ingest
+          else
+            echo "Historical ingestion tests are not present on this branch."
+          fi
+      - name: Archive Store foundation tests
+        run: python -m unittest tests.test_archive_store_model tests.test_archive_store_adapters
+      - name: Install browser test dependencies
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Browser E2E (iPhone and desktop, synthetic data)
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+        run: |
+          set -euo pipefail
+          python -m http.server 8765 --directory web >"$RUNNER_TEMP/ems-e2e-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import time
+          import urllib.request
+
+          for _ in range(50):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:8765/", timeout=1) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise SystemExit("Local EMS test server did not become ready.")
+          PY
+          EMS_E2E_VIEWPORT=iphone npm run test:e2e -- "$RUNNER_TEMP/ems-e2e-iphone"
+          EMS_E2E_VIEWPORT=desktop npm run test:e2e -- "$RUNNER_TEMP/ems-e2e-desktop"
+      - name: Upload browser E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-e2e-screenshots-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ems-e2e-iphone/
+            ${{ runner.temp }}/ems-e2e-desktop/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Compile Python sources
+        run: python -m compileall -q ems_audit.py ems_tools.py tools tests
+      - name: GitHub Actions workflow lint (actionlint v1.7.12)
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --retry 3 --fail --location --silent --show-error \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 \
+            "$archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/tests.yml
+      - name: Whitespace check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            git diff --check HEAD^ HEAD
+          else
+            git diff --check "$BASE_SHA...HEAD"
+          fi

@@ -1,0 +1,19 @@
+number,title,state,merged_date,created_date,base_ref,head_ref
+1,Fix failed persistence writes and undo paths,open,,2026-12-16,feature/command-center-phase-2,fix/store-persistence-failure
+2,Document scalable EMS architecture assessment,open,,2026-12-16,feature/command-center-phase-2,docs/scalable-architecture-assessment
+3,Prepare historical ingestion readiness prototype,closed,2026-12-17,2026-12-16,feature/command-center-phase-2,feature/historical-ingestion-readiness
+5,Build EMS Archive Store foundation contracts and Import Review,closed,2026-12-17,2026-12-16,feature/historical-ingestion-readiness,feature/archive-store-import-review
+6,Build Archive Store Import Review UI,closed,2026-12-16,2026-12-16,feature/archive-store-import-review,copilot/archive-store-import-review-ui
+8,feat: establish EMS modular platform foundation and repository boundary,closed,2026-12-17,2026-12-16,feature/archive-store-import-review,feature/modular-platform-foundation
+9,feat: add synthetic scale and reliability baseline,closed,2026-12-17,2026-12-16,feature/modular-platform-foundation,feature/modular-platform-reliability
+11,feat: extract Tasks & Execution bounded context,closed,2026-12-17,2026-12-16,feature/modular-platform-reliability,feature/tasks-bounded-context
+13,feat: extract Projects & Portfolio bounded context,closed,2026-12-17,2026-12-16,feature/tasks-bounded-context,feature/projects-bounded-context
+15,feat: extract Decisions & Governance bounded context,closed,2026-12-17,2026-12-16,feature/projects-bounded-context,feature/decisions-governance-bounded-context
+17,feat: extract Knowledge & Research bounded context,closed,2026-12-17,2026-12-16,feature/decisions-governance-bounded-context,feature/knowledge-research-bounded-context
+19,feat: add Mailbox & Handoffs bounded context,closed,2026-12-17,2026-12-16,feature/knowledge-research-bounded-context,feature/mailbox-handoffs-bounded-context
+21,feat: extract privacy-aware Search & Indexing service,closed,2026-12-17,2026-12-16,feature/mailbox-handoffs-bounded-context,feature/search-indexing-bounded-context
+23,feat: extract Audit & Recovery bounded context,closed,2026-12-17,2026-12-16,feature/search-indexing-bounded-context,feature/audit-recovery-bounded-context
+25,feat: add specialist workspace read-model boundary,closed,2026-12-17,2026-12-16,feature/audit-recovery-bounded-context,feature/specialist-workspaces-boundary
+26,integration: reconcile persistence safeguards with EMS stages 1–10,closed,2026-12-16,2026-12-16,feature/specialist-workspaces-boundary,integration/ems-command-center-phase-1-10
+27,feat: redesign EMS Command Center dashboard,closed,2026-12-17,2026-12-16,feature/specialist-workspaces-boundary,fix/command-center-visual-overhaul
+28,feat: make EMS specialist workspaces first-class dashboard cards,closed,2026-12-17,2026-12-17,feature/specialist-workspaces-boundary,feat/ems-workspace-cards
