@@ -279,3 +279,19 @@ Merge order was top-down (each PR's head already contained the lower branches), 
 - Protected Vercel Preview remains blocked because no authorized Vercel deployment route/access was available. The old Preview URL is not current evidence. Local run: `python3 -m http.server 8765 --directory web`.
 - Physical iPhone Safari and installed-PWA validation remains owner-only; Chromium E2E is not a substitute.
 - PR #1 remains open and should be closed by the owner as superseded if the owner accepts the documented disposition. PR #2 remains an unimplemented proposal. No branch deletion or permission changes.
+
+## 15. Reconstructed history package, PR #29, main gate (Claude, 2026-12-18)
+
+**Test failures from the interrupted run, reproduced and fixed.** (1) The new guard test read `report["counts"]["records_seen"]`; the real `--json` contract has `records_seen` and `records_parsed` at the top level and the outcome counts under `counts`. The test now matches the real output. (2) `git diff --check` flagged a blank line at the end of `tests/test_historical_ingest.py`; removed. No assertion was weakened and no `|| true` was used.
+
+**Reconstructed package.** `history-packages/reconstructed-github-pr-history-2026-12-17/` (manifest, sources, records, artifacts/github-pr-index.csv, README, REVIEW_LOG, SHA256SUMS). Built from the live GitHub PR list only (18 PRs: #1, #2, #3, #5, #6, #8, #9, #11, #13, #15, #17, #19, #21, #23, #25, #26, #27, #28); titles, states, dates and branch names are copied verbatim, merged PRs are `approved`, open PRs `proposed`, `builds-on` relations exist only where a PR's base branch is another PR's head branch. It contains no personal, academic, HUM or contact data. It is NOT v2 and says so in its README. Notion engineering sections were not mined for decisions in this pass (large page, mixed private content); decision records beyond PR facts are not claimed.
+
+**v2 dry-run:** still not run. The original ZIP is not in the repo, workspace or Notion.
+
+**PR #29:** CSS only (+154 lines in `web/css/app.css`), CI green on `ba61821`, includes `prefers-reduced-motion`. Merged locally into phase-2; E2E 152/152 at iPhone 13 and desktop; screenshots inspected (captured mid entrance-animation, not a defect).
+
+**Benchmark on the merged tree (synthetic, local):** 50 records 6.81 ms writes; 200 → 42.48 ms; 500 → 276.52 ms; integrity pass at all three.
+
+**Deployment facts:** `web/` is a static site: no build step, output directory `web`, framework "Other", no environment variables needed, service worker cache `ems-shell-v15`. No `vercel.json` / `.vercel` in the repo. This environment has no Vercel connection, so linkage, deployments, env-var presence and access restrictions were not inspected. Local run: `python3 -m http.server 8765 --directory web`, open http://localhost:8765/.
+
+**Main gate: NOT merged.** The order authorises a merge into `main` only if all acceptance criteria pass. Unmet: the real v2 dry-run report, the Notion inventory update, deployment facts, physical-device check. `main` stays at `1a3bbdc`; a PR from phase-2 into main is prepared for the owner.

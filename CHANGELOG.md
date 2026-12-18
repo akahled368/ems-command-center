@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - reconstructed history package and PR #29 (2026-12-18)
+- Added `history-packages/reconstructed-github-pr-history-2026-12-17/`: an independent, clearly labelled RECONSTRUCTED package (not the missing `ems-history-package-v2-2026-12-16.zip`) built only from the GitHub API list of this repository's 18 pull requests. Dry-run CLI: 18 seen / 18 parsed, 18 accepted_for_review, 0 rejected, 0 conflicting, 15 relationships resolved, 1 artifact checksum verified; 3 expected `unlisted-package-file` warnings (README, REVIEW_LOG, SHA256SUMS). Report: `history-packages/reports/`. Never imported.
+- Guard tests (`ReconstructedPackageTests`) check the checksums and the dry-run contract (`records_seen`, `records_parsed`, `counts.*`, `dry_run_only`, `live_store_modified`).
+- Merged PR #29 (dashboard visual refresh, CSS only, includes reduced-motion rules).
+
 ## Unreleased - final consolidation (2026-12-17)
 - Persistence: a save built on data that could not be read at start-up is now refused (the store re-reads first), so temporarily unreadable saved data is never overwritten. A failed undo whose rollback also fails now re-syncs memory with storage and notifies the screen.
 - UI: failed actions show a red "Not saved" alert (role=alert, scrolled into view) with a localized message; unknown error codes fall back to a generic message instead of showing a raw code. Decision and mailbox workflow errors no longer show raw codes.
