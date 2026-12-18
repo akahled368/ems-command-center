@@ -266,7 +266,7 @@ test('GPA replacement adjusts quality points without adding repeated credits twi
   assert.strictEqual(r.adjustedGpa, 1.447);
   assert.strictEqual(r.needed, 4.454);
   assert.strictEqual(r.reachable, false);
-  assert.strictEqual(r.bestPossible, 2.51);
+  assert.strictEqual(r.bestPossible, 2.511);
 });
 
 test('GPA replacement rejects duplicate courses and excess repeated credits', () => {
