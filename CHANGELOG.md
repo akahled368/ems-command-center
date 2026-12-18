@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - Home rebuild and systems directory (2026-12-18)
+- Home rebuilt (mobile-first, RTL/LTR): header with date and mode, quick actions (new task, all tasks, new project), a single "Next step" card, four metric tiles that open the filtered task list, then two columns on wide screens (focus, blockers, deadlines, next actions | projects, active tasks, registered systems, decisions).
+- Systems directory re-read from the Notion "EMS SYSTEMS - Directory" on 2026-12-18: 7 registered systems (ALL, OS, ACA Active; BUS, HUM, INT, NBL Preparing), unchanged. The systems page now separates them from other modules (FIN, KNOWLEDGE: support modules; GAMES: planned, status page only). No system was added. Statuses `Planned` and `Module` are app labels, not Notion values (Notion has Active, Preparing, Paused, Under Review).
+- Service worker cache `ems-shell-v16`. Tests: systems unit test and 6 E2E checks (158 per viewport).
+
 ## Unreleased - reconstructed history package and PR #29 (2026-12-18)
 - Added `history-packages/reconstructed-github-pr-history-2026-12-17/`: an independent, clearly labelled RECONSTRUCTED package (not the missing `ems-history-package-v2-2026-12-16.zip`) built only from the GitHub API list of this repository's 18 pull requests. Dry-run CLI: 18 seen / 18 parsed, 18 accepted_for_review, 0 rejected, 0 conflicting, 15 relationships resolved, 1 artifact checksum verified; 3 expected `unlisted-package-file` warnings (README, REVIEW_LOG, SHA256SUMS). Report: `history-packages/reports/`. Never imported.
 - Guard tests (`ReconstructedPackageTests`) check the checksums and the dry-run contract (`records_seen`, `records_parsed`, `counts.*`, `dry_run_only`, `live_store_modified`).
