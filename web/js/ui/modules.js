@@ -35,7 +35,7 @@
       var replacements = [], raw = String(c.replacements || '').trim();
       if (raw) {
         var seen = {};
-        var lines = raw.split(/\\r?\\n/);
+        var lines = raw.split(/\r?\n/);
         for (var i = 0; i < lines.length; i++) {
           var parts = lines[i].split(',').map(function (x) { return S.normDigits(x.trim()); });
           if (parts.length !== 4 || !parts[0] || parts.slice(1).some(function (x) { return x === '' || !isFinite(Number(x)); })) {
