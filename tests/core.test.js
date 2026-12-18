@@ -256,3 +256,32 @@ test('systems directory: exactly the 7 registry systems are registered; others a
   ['Active', 'Preparing'].forEach((v) => assert.ok(E.systems.list.some((s) => s.status === v)));
   assert.strictEqual(E.systems.list.filter((s) => s.id === 'human').length, 1);
 });
+
+test('GPA replacement adjusts quality points without adding repeated credits twice', () => {
+  const r = E.calc.requiredAverageWithReplacement(1.34, 84, [
+    { courseId: 'ECO404', credits: 3, oldGradePoints: 0, newGradePoints: 3 }
+  ], 60, 2.7, 4);
+  assert.strictEqual(r.adjustedCredits, 84);
+  assert.strictEqual(r.replacementCredits, 3);
+  assert.strictEqual(r.adjustedGpa, 1.447);
+  assert.strictEqual(r.needed, 4.07);
+  assert.strictEqual(r.reachable, false);
+  assert.strictEqual(r.bestPossible, 2.51);
+});
+
+test('GPA replacement rejects duplicate courses and excess repeated credits', () => {
+  const duplicate = E.calc.requiredAverageWithReplacement(1.5, 60, [
+    { courseId: 'ECO301', credits: 3, oldGradePoints: 0, newGradePoints: 3 },
+    { courseId: 'eco301', credits: 3, oldGradePoints: 0, newGradePoints: 3 }
+  ], 60, 2.5, 4);
+  assert.strictEqual(duplicate.error, 'duplicate-replacement');
+  const excess = E.calc.requiredAverageWithReplacement(1.5, 3, [
+    { courseId: 'ECO301', credits: 4, oldGradePoints: 0, newGradePoints: 3 }
+  ], 60, 2.5, 4);
+  assert.strictEqual(excess.error, 'replacement-credits-exceed-current');
+});
+
+test('ACA repeated-course input splits Windows and Unix newline rows', () => {
+  const source = fs.readFileSync(path.join(root, 'web/js/ui/modules.js'), 'utf8');
+  assert.match(source, /var lines = raw\.split\(\/\\r\?\\n\/\);/);
+});
