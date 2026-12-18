@@ -91,71 +91,65 @@
     var visible = S.order.filter(function (k) { return !S.collections[k].private && !S.collections[k].hidden; });
     var hasData = taskItems.length || visible.some(function (k) { return s[k].length; });
     var openCount = taskItems.filter(M.isOpen).length;
-    var out = [
-      h('section', { class: 'dashboard-hero' },
-        h('div', { class: 'hero-content' },
-          h('span', { class: 'hero-kicker' }, 'EMS  /  ECONOMIC MINDSET SYSTEM'),
-          h('h1', null, t('home.title')),
-          h('p', { class: 'hero-subtitle' }, K.lang === 'en'
-            ? 'One operating view for your priorities, systems and next moves.'
-            : 'مساحة تشغيل واحدة تجمع أولوياتك وأنظمتك والخطوة التالية.'),
-          h('div', { class: 'hero-actions' },
-            h('a', { class: 'btn primary', href: '#/new' }, K.lang === 'en' ? '＋ New task' : '＋ مهمة جديدة'),
-            h('a', { class: 'btn hero-secondary', href: '#/tasks' }, K.lang === 'en' ? 'View tasks' : 'عرض المهام'))),
-        h('div', { class: 'hero-side' },
-          h('span', { class: 'hero-orbit orbit-one' }),
-          h('span', { class: 'hero-orbit orbit-two' }),
-          h('span', { class: 'hero-monogram' }, 'EMS'),
-          h('span', { class: 'hero-date' }, K.bdi(today)),
-          h('span', { class: 'hero-mode' }, t('mode')))),
-      h('section', { class: 'dashboard-metrics', 'aria-label': K.lang === 'en' ? 'Operating metrics' : 'مؤشرات التشغيل' },
-        h('article', { class: 'metric-card metric-primary' },
-          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Open tasks' : 'المهام المفتوحة'),
-          h('strong', { class: 'metric-value' }, String(openCount)),
-          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'In your workspace' : 'داخل مساحة العمل')),
-        h('article', { class: 'metric-card' },
-          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Priority P1' : 'أولوية قصوى'),
-          h('strong', { class: 'metric-value' }, String(c.p1Active)),
-          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Needs attention' : 'تحتاج انتباهك')),
-        h('article', { class: 'metric-card' },
-          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Blocked' : 'المهام المتعطلة'),
-          h('strong', { class: 'metric-value' }, String(c.blocked.length)),
-          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Waiting for a next move' : 'تنتظر خطوة لفك التعطيل')),
-        h('article', { class: 'metric-card' },
-          h('span', { class: 'metric-label' }, K.lang === 'en' ? 'Overdue' : 'المهام المتأخرة'),
-          h('strong', { class: 'metric-value' }, String(c.overdue.length)),
-          h('span', { class: 'metric-foot' }, K.lang === 'en' ? 'Past their due date' : 'تجاوزت موعدها')))
-    ];
+    var out = [];
+    var next = c.main || c.nextActions[0] || null;
+    function tile(label, value, filter, tone) {
+      return h('a', { class: 'hm-tile' + (tone && value ? ' ' + tone : ''), href: '#/tasks', onclick: function () { st.filter = filter; } },
+        h('span', { class: 'hm-tile-l' }, label), h('strong', { class: 'hm-tile-v' }, String(value)));
+    }
+    out.push(h('header', { class: 'hm-top' },
+      h('div', null, h('span', { class: 'hm-kicker' }, 'EMS · ECONOMIC MINDSET SYSTEM'), h('h1', null, t('home.title'))),
+      h('div', { class: 'hm-meta' }, h('span', { class: 'hm-date' }, K.bdi(today)), K.badge(t('mode'), 'soft'))));
+    out.push(h('div', { class: 'hm-actions' },
+      h('a', { class: 'btn primary', href: '#/new' }, t('tasks.new')),
+      h('a', { class: 'btn', href: '#/tasks' }, t('home.alltasks')),
+      S.collections.projects ? h('a', { class: 'btn', href: '#/add/projects' }, t('home.newproject')) : null));
+    if (next) {
+      out.push(h('a', { class: 'hm-next', href: '#/task/' + encodeURIComponent(next.id) },
+        h('span', { class: 'hm-label' }, t('home.step')),
+        h('strong', { class: 'hm-next-title' }, next.title),
+        next.nextAction ? h('span', { class: 'hm-next-action' }, next.nextAction) : null,
+        h('span', { class: 'hm-chips' }, next.system ? K.badge(next.system) : null, next.priority ? K.badge(next.priority, next.priority === 'P1' ? 'bad' : '') : null,
+          next.due ? K.badge(K.bdi(next.due), c.overdue.indexOf(next) >= 0 ? 'bad' : 'soft') : null)));
+    }
+    out.push(h('section', { class: 'hm-stats', 'aria-label': t('home.metrics') },
+      tile(t('home.m.open'), openCount, 'open'), tile(t('home.m.p1'), c.p1Active, 'open', 'warn'),
+      tile(t('home.m.blocked'), c.blocked.length, 'blocked', 'warn'), tile(t('home.m.overdue'), c.overdue.length, 'open', 'bad')));
+    var registered = E.systems.list.filter(function (x) { return x.registered; });
     var systemsBlock = K.section(t('home.systems'), [
-      systemList(),
-      h('p', { class: 'muted small' }, t('systems.asof', { d: E.systems.AS_OF }))
+      h('div', { class: 'hm-sys' }, registered.map(function (x) {
+        return h('a', { class: 'hm-sys-item', href: '#/system/' + x.id },
+          h('span', { class: 'sys-code' }, K.bdi(x.code)), K.statusBadge(x.status), h('span', { class: 'hm-sys-name' }, K.L(x.name)));
+      })),
+      h('p', { class: 'muted small' }, K.a('#/systems', '', t('home.systemsall')), ' · ', t('systems.asof', { d: E.systems.AS_OF }))
     ]);
     if (!hasData && !s.habits.length && !s.goals.length && !s.skills.length) {
-      out.push(systemsBlock);
       out.push(h('div', { class: 'panel start' }, h('h2', null, t('start.title')), h('p', null, t('start.body')),
         h('div', { class: 'actions' }, importControl(t('start.import'), 'import', true), h('a', { class: 'btn', href: '#/new' }, t('tasks.new')),
           h('button', { class: 'btn', onclick: function () {
             var res = store.applyImport(E.store.planImport(store.state, E.store.parseImport(E.mock(today), new Date().toISOString())), false);
             if (res.error) { st.flash = K.err(res.error); K.render(); }
           } }, t('start.demo')))));
+      out.push(systemsBlock);
     } else {
-      out.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
+      var left = [], right = [];
+      left.push(h('div', { class: 'focus' }, h('h2', null, t('home.main')),
         c.main ? h('ul', { class: 'list main' }, taskRow(c.main, c.main.nextAction)) : K.empty(t('home.nomain')),
         c.support.length ? [h('h3', null, t('home.support')), h('ul', { class: 'list' }, c.support.map(function (x) { return taskRow(x, x.nextAction); }))] : null));
-      if (c.p1Active > 3) out.push(h('p', { class: 'notice warn' }, t('home.p1warn', { n: c.p1Active })));
-      out.push(K.section(t('home.blocked'), taskList(c.blocked, 'empty.blocked', 'blocker')));
+      if (c.p1Active > 3) left.push(h('p', { class: 'notice warn' }, t('home.p1warn', { n: c.p1Active })));
+      left.push(K.section(t('home.blocked'), taskList(c.blocked, 'empty.blocked', 'blocker')));
       var exams = C.calcSet(s.assessments).rows.filter(function (a) { return C.pct(a) === null && a.date && M.daysBetween(today, a.date) >= 0 && M.daysBetween(today, a.date) <= 14; })
         .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       var dated = c.overdue.concat(c.upcoming);
-      out.push(K.section(t('home.deadlines'), [
+      left.push(K.section(t('home.deadlines'), [
         dated.length || exams.length ? h('ul', { class: 'list' }, dated.map(function (x) { return taskRow(x); }), exams.map(function (a) { return K.recRow('assessments', a); })) : K.empty(t('home.nodeadlines')),
         c.noDue.length ? h('p', { class: 'muted' }, t('home.nodue', { n: c.noDue.length })) : null]));
-      out.push(K.section(t('home.next'), taskList(c.nextActions, 'empty.next', 'nextAction')));
-      /* Work that needs action comes first; the system cards follow and stay one scroll away (and under "Systems"). */
-      out.push(systemsBlock);
-      out.push(K.section(t('home.active'), taskList(c.active)));
-      out.push(K.projectBlock(''));
-      out.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
+      left.push(K.section(t('home.next'), taskList(c.nextActions, 'empty.next', 'nextAction')));
+      right.push(K.projectBlock(''));
+      right.push(K.section(t('home.active'), taskList(c.active)));
+      right.push(systemsBlock);
+      right.push(K.section(t('home.decisions'), K.recList('decisions', s.decisions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), 5)));
+      out.push(h('div', { class: 'hm-grid' }, h('div', { class: 'hm-col' }, left), h('div', { class: 'hm-col' }, right)));
     }
     var performance = C.taskPerformance(taskItems, s.audit || [], today);
     out.push(K.section(t('home.performance'), h('div', { class: 'stats' },
@@ -168,26 +162,30 @@
     return h('div', { class: 'dashboard' }, out);
   }
 
+  function systemCard(s) {
+    var status = s.registered ? K.statusBadge(s.status) : K.statusBadge(s.stage);
+    return h('a', { class: 'system-card', href: '#/system/' + s.id },
+      h('span', { class: 'system-card-head' }, h('span', { class: 'sys-code' }, K.bdi(s.code)), status),
+      h('strong', { class: 'sys-name' }, K.L(s.name)),
+      h('span', { class: 'system-card-purpose' }, K.L(s.purpose)),
+      h('span', { class: 'system-card-open' }, t('systems.open.' + s.opens)));
+  }
   function systemList() {
-    return h('div', { class: 'systems-grid' }, E.systems.list.map(function (s) {
-      var status = s.status
-        ? K.statusBadge(s.status)
-        : K.badge(K.lang === 'en' ? 'Not in registry' : 'غير مسجل في الدليل', 'warn');
-      return h('a', { class: 'system-card', href: '#/system/' + s.id },
-        h('span', { class: 'system-card-head' }, h('span', { class: 'sys-code' }, K.bdi(s.code)), status),
-        h('strong', { class: 'sys-name' }, K.L(s.name)),
-        h('span', { class: 'system-card-purpose' }, K.L(s.purpose)),
-        h('span', { class: 'system-card-open' }, K.lang === 'en' ? 'Open workspace' : 'افتح مساحة النظام'));
-    }));
+    var all = E.systems.list;
+    return [
+      h('h2', { class: 'sys-group' }, t('systems.registered')),
+      h('div', { class: 'systems-grid' }, all.filter(function (x) { return x.registered; }).map(systemCard)),
+      h('h2', { class: 'sys-group' }, t('systems.others')),
+      h('div', { class: 'systems-grid' }, all.filter(function (x) { return !x.registered; }).map(systemCard))];
   }
   function systemsView() {
-    return [h('h1', null, t('systems.title')), h('p', { class: 'muted' }, t('systems.asof', { d: E.systems.AS_OF })), systemList()];
+    return [h('h1', null, t('systems.title')), h('p', { class: 'muted' }, t('systems.asof', { d: E.systems.AS_OF }))].concat(systemList());
   }
   function systemView(id) {
     var s = E.systems.list.filter(function (x) { return x.id === id; })[0];
     if (!s) return notFound();
     var body = (K.modules[id] || function () { return K.modules.default(s.code); })();
-    return [h('p', { class: 'sys-code' }, K.bdi(s.code)), h('h1', null, K.L(s.name)), h('p', null, K.statusBadge(s.status)), h('p', null, K.L(s.purpose)),
+    return [h('p', { class: 'sys-code' }, K.bdi(s.code)), h('h1', null, K.L(s.name)), h('p', null, K.statusBadge(s.registered ? s.status : s.stage)), h('p', null, K.L(s.purpose)),
       s.note ? h('p', { class: 'notice' }, K.L(s.note)) : null, body,
       K.section(t('module.planned'), h('ul', { class: 'planned' }, s.planned.map(function (p) { return h('li', null, p[K.lang === 'en' ? 1 : 0]); })))];
   }

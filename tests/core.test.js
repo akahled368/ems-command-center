@@ -244,3 +244,15 @@ test('Handoff Guard reads the exported tasks.json and agrees on the counts', () 
   assert.strictEqual(out.findings.filter((f) => f.code === 'T04').length, c.noDue.length);
   fs.rmSync(dir, { recursive: true });
 });
+
+test('systems directory: exactly the 7 registry systems are registered; others are modules or planned, never Active/Preparing', () => {
+  const reg = E.systems.list.filter((s) => s.registered).map((s) => s.code).sort();
+  assert.deepStrictEqual(reg, ['EMS ACA', 'EMS ALL', 'EMS BUS', 'EMS HUM', 'EMS INT', 'EMS NBL', 'EMS OS']);
+  E.systems.list.filter((s) => !s.registered).forEach((s) => {
+    assert.ok(['Module', 'Planned'].includes(s.stage), s.id);
+    assert.strictEqual(s.status, null);
+  });
+  assert.strictEqual(E.systems.list.find((s) => s.id === 'games').opens, 'status');
+  ['Active', 'Preparing'].forEach((v) => assert.ok(E.systems.list.some((s) => s.status === v)));
+  assert.strictEqual(E.systems.list.filter((s) => s.id === 'human').length, 1);
+});

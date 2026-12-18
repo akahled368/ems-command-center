@@ -282,6 +282,15 @@ const check = (name, cond, extra) => { results.push([name, !!cond, cond ? '' : S
   // ---- every route renders at phone width, English/LTR
   const routes = ['', 'systems', 'tasks', 'search', 'archive', 'archive/queue', 'archive/mailbox', 'archive/audit', 'more', 'system/all', 'system/os', 'system/aca', 'system/bus', 'system/fin', 'system/human', 'system/int', 'system/nbl', 'system/knowledge', 'system/games',
     'list/courses', 'list/transactions', 'list/deals', 'list/notes', 'list/projects', 'list/decisions', 'add/decisions', 'add/skills', 'add/inventory', 'add/budgets', 'add/materials', 'add/studysessions', 'add/activities', 'quiz/all'];
+  // ---- systems directory: 7 registered systems, support modules and planned work kept apart; each card opens a page
+  await nav('systems');
+  check('systems page lists 7 registered systems', (await p.locator('.systems-grid').nth(0).locator('a.system-card').count()) === 7);
+  check('systems page lists 3 other modules separately', (await p.locator('.systems-grid').nth(1).locator('a.system-card').count()) === 3);
+  check('unregistered modules are not labelled Active or Preparing', !(await p.locator('.systems-grid').nth(1).innerText()).match(/نشط|قيد التجهيز/));
+  check('planned work has a status page, not a workspace link', (await p.locator('.systems-grid').nth(1).innerText()).includes('صفحة الحالة'));
+  await nav('');
+  check('home has a next-step card or the start panel', (await p.locator('.hm-next, .start').count()) >= 1);
+  check('home metric tiles are links', (await p.locator('a.hm-tile').count()) === 4);
   for (const r of routes) { await nav(r); check('route renders: ' + (r || 'home'), (await p.locator('main h1').count()) >= 1 && !(await text()).includes('الصفحة غير موجودة'), r); await overflow(r || 'home'); }
   await nav('system/bad'); check('unknown system shows not-found', (await text()).includes('الصفحة غير موجودة'));
   await p.click('header >> text=English'); await p.waitForSelector('h1');

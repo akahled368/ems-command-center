@@ -3,14 +3,14 @@
 (function (root) {
   'use strict';
   var E = root.EMS = root.EMS || {};
-  var AS_OF = '2026-12-14';
+  var AS_OF = '2026-12-18';
 
   function s(id, code, status, ar, en, purposeAr, purposeEn, planned, noteAr, noteEn) {
     return { id: id, code: code, status: status, name: { ar: ar, en: en },
       purpose: { ar: purposeAr, en: purposeEn }, planned: planned, note: noteAr ? { ar: noteAr, en: noteEn } : null };
   }
 
-  E.systems = {
+  var SYSTEMS = {
     AS_OF: AS_OF,
     list: [
       s('all', 'EMS ALL', 'Active', 'النظام الموحّد', 'Unified System',
@@ -50,6 +50,7 @@
         [['مختبر نظرية الألعاب (المرحلة 4)', 'Game Theory Lab (Phase 4)']],
         'لا توجد محاكاة قابلة للعب بعد.', 'No playable simulation yet.')
     ],
+    /* Registered = a row in the Notion registry (7 systems). Anything else is a support module or planned work, never listed as a system. */
     /* Which module shows a task with this owning-system value. */
     forTaskSystem: function (value) {
       var v = value === 'EMS HUMAN' ? 'EMS HUM' : value;
@@ -57,4 +58,10 @@
     },
     taskOptions: ['EMS ALL', 'EMS OS', 'EMS ACA', 'EMS BUS', 'EMS FIN', 'EMS HUM', 'EMS INT', 'EMS NBL']
   };
+  SYSTEMS.list.forEach(function (x) {
+    x.registered = x.status !== null;
+    x.stage = x.registered ? x.status : (x.id === 'games' ? 'Planned' : 'Module');
+    x.opens = x.id === 'games' ? 'status' : 'workspace';
+  });
+  E.systems = SYSTEMS;
 })(typeof window !== 'undefined' ? window : globalThis);
