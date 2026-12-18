@@ -113,8 +113,8 @@
           next.due ? K.badge(K.bdi(next.due), c.overdue.indexOf(next) >= 0 ? 'bad' : 'soft') : null)));
     }
     out.push(h('section', { class: 'hm-stats', 'aria-label': t('home.metrics') },
-      tile(t('home.m.open'), openCount, 'open'), tile(t('home.m.p1'), c.p1Active, 'open', 'warn'),
-      tile(t('home.m.blocked'), c.blocked.length, 'blocked', 'warn'), tile(t('home.m.overdue'), c.overdue.length, 'open', 'bad')));
+      tile(t('home.m.open'), openCount, 'open'), tile(t('home.m.p1'), c.p1Active, 'p1', 'warn'),
+      tile(t('home.m.blocked'), c.blocked.length, 'blocked', 'warn'), tile(t('home.m.overdue'), c.overdue.length, 'overdue', 'bad')));
     var registered = E.systems.list.filter(function (x) { return x.registered; });
     var systemsBlock = K.section(t('home.systems'), [
       h('div', { class: 'hm-sys' }, registered.map(function (x) {
@@ -191,7 +191,8 @@
   }
 
   function tasksView() {
-    var filters = { open: M.isOpen, blocked: function (x) { return M.isOpen(x) && !!x.blocker; },
+    var filters = { open: M.isOpen, p1: function (x) { return M.isOpen(x) && x.priority === 'P1'; },
+      blocked: function (x) { return M.isOpen(x) && !!x.blocker; }, overdue: function (x) { return M.isOpen(x) && !!x.due && x.due < K.today(); },
       done: function (x) { return x.status === 'Done'; }, all: function () { return true; } };
     var order = { P1: 0, P2: 1, P3: 2 };
     var list = K.tasks.list().filter(filters[st.filter]).sort(function (a, b) { return order[a.priority] - order[b.priority]; });
