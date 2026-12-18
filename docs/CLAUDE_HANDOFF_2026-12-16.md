@@ -295,3 +295,25 @@ Merge order was top-down (each PR's head already contained the lower branches), 
 **Deployment facts:** `web/` is a static site: no build step, output directory `web`, framework "Other", no environment variables needed, service worker cache `ems-shell-v15`. No `vercel.json` / `.vercel` in the repo. This environment has no Vercel connection, so linkage, deployments, env-var presence and access restrictions were not inspected. Local run: `python3 -m http.server 8765 --directory web`, open http://localhost:8765/.
 
 **Main gate: NOT merged.** The order authorises a merge into `main` only if all acceptance criteria pass. Unmet: the real v2 dry-run report, the Notion inventory update, deployment facts, physical-device check. `main` stays at `1a3bbdc`; a PR from phase-2 into main is prepared for the owner.
+
+## 20. Final follow-up audit — 2026-12-18 (ChatGPT)
+
+### Confirmed corrections
+- The original `ems-history-package-v2-2026-12-16.zip` was located in the ChatGPT Library after a complete Library listing; the earlier statement that it was unavailable was incorrect. The Library also contains `ems-history-package-v2.1-2026-12-17.zip`.
+- Both ZIPs were materialized read-only for inspection. Original v2 SHA-256: `246b5dbd509e61ab597e08fd345f07e49fd286a67f5406e6a446abf989600a06`. v2.1 SHA-256: `30029cf71284b090aa20f3b1cb94313915c16fb1d79241c0b8b58998c1499d5c`.
+- Both contain 32 records and 33 sources. Structural inspection found no duplicate record IDs, duplicate source IDs, unresolved source references, blank classifications, or artifact checksum mismatches.
+- Original v2 contains one repeated source reference in REC-0021 (SRC-0023); v2.1 removes that repeated array element without deleting the source. Use v2.1 for the next review, while retaining the original ZIP unchanged.
+- All 32 records are classified `personal`; this correctly requires privacy review and is not an approval for general import. Eight source rows have null dates, which the validator is designed to flag as warnings rather than inventing dates.
+- A title-similarity candidate is detected between REC-0027 (BMGT303 course record) and REC-0031 (BMGT303 midterm assessment). They are distinct record types of content (course vs assessment) and REC-0031 already has an evidence-backed relation to REC-0027. Treat this as a human-review candidate, not an automatic duplicate or merge.
+
+### Code defect found and fixed
+- The ACA repeated-course input split used an over-escaped regular expression, so multiple repeat rows separated by normal newlines were not split into separate rows.
+- Fixed the parser in `web/js/ui/modules.js` to split both Unix and Windows line endings.
+- Added regression coverage for the parser expression and for grade-replacement calculations, duplicate course rows, and replacement credits exceeding current completed credits.
+- Corrected README wording: the GPA scenario calculator already supports explicitly entered grade replacement; it does not infer attempts or university policy from course records.
+- Commits on `feature/command-center-phase-2`: `2a061ba`, `004129d`, `fd3e110`, `98c539e`, `76cd9c9`, and `3dc6e12` (latest at this note's creation may be later if additional fixes are added).
+
+### Validation boundary
+- These package checks are an independent structural audit of the Library ZIP contents, not the exact `tools/historical_ingest/dry_run.py` CLI output. Exact CLI execution against v2.1 remains pending; do not claim accepted/rejected counts from the structural audit.
+- No package was imported, no application data was changed, and no Library original was modified.
+- PR #31 is merged into `feature/command-center-phase-2`; PR #30 remains open Draft against `main`. No merge to `main` or deployment was performed.
