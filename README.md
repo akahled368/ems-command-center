@@ -108,6 +108,6 @@ real-data operation. Verified changes may be pushed only to the authorized integ
 - Service-worker shell cache: `ems-shell-v15`.
 - Exact-head GitHub Actions run: [50012828844](https://github.com/akahled368/ems-command-center/actions/runs/50012828844) — 127/127 Node tests, 45 historical-ingestion tests, 16 Archive Store foundation tests, 59 Handoff Guard checks, synthetic benchmark integrity, iPhone 13/desktop Chromium E2E (152/152), Python compilation, actionlint, whitespace, Gitleaks and OSV steps all completed successfully.
 - Browser E2E profiles are local Chromium emulation, not physical iPhone Safari or installed-PWA validation.
-- The original historical package v2 dry-run and protected Vercel Preview remain blocked/unverified; no historical package was imported and no Preview deployment is claimed.
+- The original historical package v2 and its corrected v2.1 revision are available in the ChatGPT Library; the exact validator CLI dry-run is still pending. No historical package was imported. Protected Vercel Preview remains unverified; no Preview deployment is claimed.
 
 Changes: `CHANGELOG.md`.
